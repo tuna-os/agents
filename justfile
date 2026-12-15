@@ -49,7 +49,7 @@ flatpak:
 
 # Regenerate the Flatpak's crate sources after Cargo.lock changes.
 cargo-sources:
-    curl -fsSL -o target/flatpak-cargo-generator.py https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py
+    curl -fsSL -o target/flatpak-cargo-generator.py https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/41c20aa10819cdb2a4f3ca171758a96d1955c018/cargo/flatpak-cargo-generator.py
     uv run --with aiohttp --with tomlkit python3 target/flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
 
 # Validate the desktop file and metainfo.

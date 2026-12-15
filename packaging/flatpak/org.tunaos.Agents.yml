@@ -1,8 +1,8 @@
 # Agents on the GNOME runtime. Build and install locally with
 #   just flatpak
 # packaging/flatpak/README.md explains each permission. Every crate is
-# declared in cargo-sources.json (`just cargo-sources` regenerates it after
-# Cargo.lock changes), so the build itself has no network access.
+# declared in cargo-sources.json, generated from Cargo.lock by CI or
+# `just cargo-sources` (not committed), so the build has no network access.
 app-id: org.tunaos.Agents
 
 runtime: org.gnome.Platform

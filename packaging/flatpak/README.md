@@ -2,8 +2,9 @@
 
 `org.tunaos.Agents.yml` builds Agents on the GNOME 51 runtime with the
 rust-stable SDK extension. `cargo-sources.json` declares every crate, so the
-build has no network access; regenerate it with `just cargo-sources` whenever
-`Cargo.lock` changes.
+build has no network access. It is generated from `Cargo.lock`, not committed:
+CI generates it before every Flatpak build, and `just cargo-sources` does the
+same locally (both pin the generator to one flatpak-builder-tools commit).
 
 ```sh
 just flatpak                 # build and install for this user

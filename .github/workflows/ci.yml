@@ -74,6 +74,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # cargo-sources.json is generated from Cargo.lock here rather than
+      # committed, so it can never drift from the lockfile. The generator is
+      # pinned to a commit of flatpak-builder-tools.
+      - name: Generate cargo-sources.json
+        env:
+          GENERATOR_REV: 41c20aa10819cdb2a4f3ca171758a96d1955c018
+        run: |
+          python3 -m venv /tmp/fcg
+          /tmp/fcg/bin/pip install --quiet aiohttp tomlkit
+          curl -fsSL -o /tmp/fcg/flatpak-cargo-generator.py \
+            "https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/${GENERATOR_REV}/cargo/flatpak-cargo-generator.py"
+          /tmp/fcg/bin/python /tmp/fcg/flatpak-cargo-generator.py Cargo.lock \
+            -o packaging/flatpak/cargo-sources.json
       - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
         with:
           bundle: org.tunaos.Agents.flatpak
