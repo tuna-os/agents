@@ -1,0 +1,4 @@
+# Synthetic: what `flatpak-spawn --host omp` does when the host has no omp.
+
+!stderr flatpak-spawn: omp: No such file or directory
+!exit 127

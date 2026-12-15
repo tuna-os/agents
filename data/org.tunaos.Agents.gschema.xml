@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.tunaos.Agents" path="/org/tunaos/Agents/">
+    <key name="default-agent" type="s">
+      <default>''</default>
+      <summary>Default agent</summary>
+      <description>
+        The agent the desktop opens when asked for help, as an id from TunaOS's
+        shared agent registry (agents, claude-desktop, codex-desktop, antigravity,
+        omp, claude, codex, gemini, opencode, copilot, agy, crush, grok, pi).
+        Empty, the default, means no agent: every agent feature stays off.
+        Used only where Tuna Desktop's org.tuna.shell default-agent key is not
+        installed; there, that key is the setting.
+      </description>
+    </key>
+  </schema>
+</schemalist>

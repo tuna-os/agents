@@ -1,0 +1,14 @@
+# Captured from omp 19.6.1 (`omp --mode rpc --no-session --no-extensions`),
+# trimmed of available_commands_update frames; the ChatGPT account's label and detail replaced with user@example.com.
+
+<< {"type":"ready","protocolVersion":1,"supportedProtocolVersions":[1,2],"maxFrameBytes":1048576,"maxReassembledFrameBytes":67108864,"supportsBashExcludeFromContext":true}
+>> {"id":"1","type":"get_logout_accounts","providerId":"openrouter"}
+<< {"id":"1","type":"response","command":"get_logout_accounts","success":true,"data":{"accounts":[{"credentialId":10,"provider":"openrouter","label":"API key #10","detail":"stored API key #10","type":"api_key","active":true}]}}
+>> {"id":"2","type":"get_logout_accounts","providerId":"anthropic"}
+<< {"id":"2","type":"response","command":"get_logout_accounts","success":true,"data":{"accounts":[]}}
+>> {"id":"3","type":"bogus_cmd"}
+<< {"id":"3","type":"response","command":"bogus_cmd","success":false,"error":"Unknown command: bogus_cmd"}
+>> {"id":"4","type":"logout","providerId":"anthropic","credentialId":999999}
+<< {"id":"4","type":"response","command":"logout","success":false,"error":"Credential 999999 is not stored for anthropic"}
+>> {"id":"5","type":"get_logout_accounts","providerId":"openai-codex"}
+<< {"id":"5","type":"response","command":"get_logout_accounts","success":true,"data":{"accounts":[{"credentialId":2,"provider":"openai-codex","label":"user@example.com","detail":"ChatGPT account user@example.com (stored OAuth credential #2)","type":"oauth","active":true}]}}

@@ -1,0 +1,45 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# The minimum we support. The Flatpak builds with the GNOME 51 SDK's
+# org.freedesktop.Sdk.Extension.rust-stable//26.08, which is newer.
+rust-version = "1.89"
+license = "GPL-3.0-only"
+repository = "https://github.com/tuna-os/agents"
+
+[workspace.dependencies]
+omp-rpc = { path = "crates/omp-rpc" }
+agents-host = { path = "crates/agents-host" }
+agents-registry = { path = "crates/agents-registry" }
+
+async-channel = "2"
+futures-channel = "0.3"
+futures-executor = "0.3"
+futures-timer = "3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Ubuntu 24.04 (CI) ships GTK 4.14 and libadwaita 1.5; the GNOME 51 runtime
+# ships GTK 4.24 and libadwaita 1.10. The features name the oldest we need:
+# gtk::UriLauncher (4.10) and AdwPreferencesDialog / AdwAlertDialog (1.5).
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+too_many_lines = "deny"
+
+[profile.release]
+lto = "thin"
