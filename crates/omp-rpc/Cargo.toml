@@ -1,0 +1,33 @@
+[package]
+name = "omp-rpc"
+description = "A client for Oh My Pi's JSON-lines RPC mode (`omp --mode rpc`)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+async-channel.workspace = true
+futures-channel.workspace = true
+futures-timer.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+futures-executor.workspace = true
+
+# The scripted stand-in for omp that the client tests drive
+# (tests/fixtures/*.transcript). Not installed by the Flatpak.
+[[bin]]
+name = "fake-omp"
+path = "src/bin/fake-omp.rs"
+test = false
+doc = false
+
+[lints]
+workspace = true

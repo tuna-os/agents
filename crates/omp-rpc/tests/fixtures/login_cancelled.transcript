@@ -1,0 +1,12 @@
+# Captured from omp 19.6.1 (`omp --mode rpc --no-session --no-extensions`),
+# trimmed of available_commands_update frames; `!eof` marks where the client closed stdin.
+
+<< {"type":"ready","protocolVersion":1,"supportedProtocolVersions":[1,2],"maxFrameBytes":1048576,"maxReassembledFrameBytes":67108864,"supportsBashExcludeFromContext":true}
+>> {"id":"L1","type":"login","providerId":"zai"}
+<< {"type":"extension_ui_request","id":"15f5ed8f307590f0","method":"setWidget","widgetKey":"autoresearch"}
+<< {"type":"extension_ui_request","id":"15f5ed8f657590f1","method":"open_url","url":"https://z.ai/manage-apikey/apikey-list","instructions":"Copy your API key from the dashboard"}
+<< {"type":"extension_ui_request","id":"15f5ed8f657590f2","method":"input","title":"Paste your Z.AI API key","placeholder":"sk-...","timeout":600000}
+!eof
+<< {"type":"config_warnings_changed"}
+<< {"id":"L1","type":"response","command":"login","success":false,"error":"RPC client disconnected before extension UI response completed"}
+<< {"type":"extension_ui_request","id":"15f5ed9e3fb590f3","method":"setWidget","widgetKey":"autoresearch"}

@@ -1,0 +1,8 @@
+# Captured from omp 19.6.1 (`omp --mode rpc --no-session --no-extensions`),
+# trimmed of available_commands_update frames, provider list cut to seven.
+
+<< {"type":"ready","protocolVersion":1,"supportedProtocolVersions":[1,2],"maxFrameBytes":1048576,"maxReassembledFrameBytes":67108864,"supportsBashExcludeFromContext":true}
+<< {"type":"extension_ui_request","id":"15f5ed0f37909866","method":"setWidget","widgetKey":"autoresearch"}
+>> {"id":"1","type":"get_login_providers"}
+<< {"id":"1","type":"response","command":"get_login_providers","success":true,"data":{"providers":[{"id":"google","name":"Gemini API key","available":true,"authenticated":false},{"id":"openai-codex","name":"ChatGPT Plus/Pro (Codex Subscription)","available":true,"authenticated":true},{"id":"anthropic","name":"Anthropic (Claude Pro/Max)","available":true,"authenticated":false},{"id":"zai","name":"Z.AI (GLM Coding Plan · API key)","available":true,"authenticated":false},{"id":"openrouter","name":"OpenRouter","available":true,"authenticated":true},{"id":"github-copilot","name":"GitHub Copilot","available":true,"authenticated":false},{"id":"ollama","name":"Ollama (Local OpenAI-compatible)","available":true,"authenticated":false}]}}
+<< {"type":"extension_ui_request","id":"15f5ed1043509867","method":"setWidget","widgetKey":"autoresearch"}

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Runs a command inside the GNOME SDK the Flatpak builds with, with its Rust
+# extension on PATH: for hosts without GTK/libadwaita headers (image-based
+# systems). Like the app's Flatpak, it may run host programs through
+# flatpak-spawn --host. Needs org.gnome.Sdk//51 and org.freedesktop.Sdk.Extension.rust-stable//26.08.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+exec flatpak run --share=network --talk-name=org.freedesktop.Flatpak --own-name=org.tunaos.Agents --filesystem="$root" --filesystem=home \
+    --env=PATH=/usr/lib/sdk/rust-stable/bin:/usr/bin:/app/bin \
+    --env=CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" \
+    --env=CARGO_TARGET_DIR="$root/target/sdk" \
+    --command=bash --cwd="$root" org.gnome.Sdk//51 -c "$*"

@@ -1,0 +1,6 @@
+/target
+/.flatpak-builder
+/build-dir
+/repo
+/_build
+/packaging/flatpak/cargo-sources.json

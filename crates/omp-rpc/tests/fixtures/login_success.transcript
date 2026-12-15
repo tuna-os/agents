@@ -1,0 +1,11 @@
+# Synthetic, shaped like login_oauth_prompt.transcript: the browser
+# redirect reaches omp's loopback callback, so no prompt is answered.
+
+<< {"type":"ready","protocolVersion":1,"supportedProtocolVersions":[1,2],"maxFrameBytes":1048576,"maxReassembledFrameBytes":67108864,"supportsBashExcludeFromContext":true}
+>> {"id":"L1","type":"login","providerId":"anthropic"}
+<< {"type":"extension_ui_request","id":"u1","method":"open_url","url":"https://claude.ai/oauth/authorize?client_id=example&state=example","launchUrl":"http://localhost:54545/launch","instructions":"Complete login in your browser. If the browser cannot reach this machine, paste the final redirect URL or authorization code when prompted."}
+<< {"type":"extension_ui_request","id":"u2","method":"notify","message":"Waiting for you to finish in the browser…","notifyType":"info"}
+<< {"type":"extension_ui_request","id":"u3","method":"input","title":"Paste the authorization code (or full redirect URL):","timeout":600000}
+!sleep 100
+<< {"type":"extension_ui_request","id":"u4","method":"cancel","targetId":"u3"}
+<< {"id":"L1","type":"response","command":"login","success":true}

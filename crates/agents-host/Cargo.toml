@@ -1,0 +1,12 @@
+[package]
+name = "agents-host"
+description = "Running programs on the host from inside the Agents Flatpak: PATH probes, flatpak listing, terminals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

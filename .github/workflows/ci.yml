@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege by default: a job that needs more says so itself.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # No job-level `RUSTFLAGS: -D warnings`: it would apply to dependencies
+  # too. Clippy's `-D warnings` is scoped to this workspace.
+
+jobs:
+  check:
+    name: Format, lint and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Ubuntu 24.04 ships GTK 4.14 and libadwaita 1.5, the oldest the
+      # workspace's gtk4/libadwaita features allow.
+      - name: Install GTK 4 and libadwaita headers
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libgtk-4-dev libadwaita-1-dev desktop-file-utils appstream
+
+      # rust-toolchain.toml pins the channel and components.
+      - name: Show toolchain
+        run: rustup show active-toolchain && cargo --version
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Docs
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps --locked
+
+      - name: Desktop file and metainfo
+        run: |
+          desktop-file-validate data/org.tunaos.Agents.desktop
+          appstreamcli validate --no-net data/org.tunaos.Agents.metainfo.xml
+          glib-compile-schemas --strict --dry-run data
+
+  flatpak:
+    name: Flatpak
+    # A plain runner with flatpak from apt, as tuna-os/compass does: the
+    # flathub-infra container failed to update the GNOME SDK in place
+    # ("Invalid cross-device link").
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # cargo-sources.json is generated from Cargo.lock here rather than
+      # committed, so it can never drift from the lockfile. The generator is
+      # pinned to a commit of flatpak-builder-tools.
+      - name: Generate cargo-sources.json
+        env:
+          GENERATOR_REV: 41c20aa10819cdb2a4f3ca171758a96d1955c018
+        run: |
+          python3 -m venv /tmp/fcg
+          /tmp/fcg/bin/pip install --quiet aiohttp tomlkit
+          curl -fsSL -o /tmp/fcg/flatpak-cargo-generator.py \
+            "https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/${GENERATOR_REV}/cargo/flatpak-cargo-generator.py"
+          /tmp/fcg/bin/python /tmp/fcg/flatpak-cargo-generator.py Cargo.lock \
+            -o packaging/flatpak/cargo-sources.json
+      - name: Install flatpak and flatpak-builder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak flatpak-builder
+          flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
+      - name: Cache the runtime
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/flatpak
+          key: flatpak-runtime-${{ runner.os }}-${{ hashFiles('packaging/flatpak/org.tunaos.Agents.yml') }}
+          restore-keys: flatpak-runtime-${{ runner.os }}-
+      - name: Build
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --force-clean \
+            --repo=repo build packaging/flatpak/org.tunaos.Agents.yml
+          flatpak build-bundle repo org.tunaos.Agents.flatpak org.tunaos.Agents
+      - uses: actions/upload-artifact@v4
+        with:
+          name: org.tunaos.Agents.flatpak
+          path: org.tunaos.Agents.flatpak
+          if-no-files-found: error

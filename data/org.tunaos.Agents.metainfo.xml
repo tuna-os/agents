@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.tunaos.Agents</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Agents</name>
+  <summary>Your AI assistant on TunaOS</summary>
+  <developer id="org.tunaos">
+    <name>TunaOS</name>
+  </developer>
+  <description>
+    <p>
+      Agents is TunaOS’s AI assistant. Sign in to the model providers you use, and choose
+      which agent the desktop opens when you ask it for help.
+    </p>
+    <ul>
+      <li>Sign in to Anthropic, OpenAI, Google, OpenRouter and many more providers through Oh My Pi</li>
+      <li>See and sign out of the accounts on this computer</li>
+      <li>Choose the desktop’s default agent: Agents, a desktop app, or a command-line agent</li>
+    </ul>
+    <p>
+      Nothing is switched on until you choose an agent. Agents needs Oh My Pi (omp) installed on
+      the computer.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.tunaos.Agents.desktop</launchable>
+  <url type="homepage">https://github.com/tuna-os/agents</url>
+  <url type="bugtracker">https://github.com/tuna-os/agents/issues</url>
+  <url type="vcs-browser">https://github.com/tuna-os/agents</url>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-12-15">
+      <description>
+        <p>First release: provider sign-in and the default agent.</p>
+      </description>
+    </release>
+  </releases>
+</component>

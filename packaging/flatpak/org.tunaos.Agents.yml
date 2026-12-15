@@ -1,0 +1,53 @@
+# Agents on the GNOME runtime. Build and install locally with
+#   just flatpak
+# packaging/flatpak/README.md explains each permission. Every crate is
+# declared in cargo-sources.json, generated from Cargo.lock by CI or
+# `just cargo-sources` (not committed), so the build has no network access.
+app-id: org.tunaos.Agents
+
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+
+command: agents
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/agents/cargo
+
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  # flatpak-spawn --host: the host's omp (sign-in, models), the PATH probe
+  # for command-line agents, `flatpak list`, `gsettings` for Tuna's
+  # org.tuna.shell default-agent, and the terminal for `omp login`.
+  - --talk-name=org.freedesktop.Flatpak
+
+modules:
+  - name: agents
+    buildsystem: simple
+    build-options:
+      env:
+        CARGO_NET_OFFLINE: 'true'
+    build-commands:
+      - cargo --offline build --release --locked -p agents
+      - install -Dm755 target/release/agents /app/bin/agents
+      - install -Dm644 data/org.tunaos.Agents.desktop /app/share/applications/org.tunaos.Agents.desktop
+      - install -Dm644 data/org.tunaos.Agents.metainfo.xml /app/share/metainfo/org.tunaos.Agents.metainfo.xml
+      - install -Dm644 data/org.tunaos.Agents.gschema.xml /app/share/glib-2.0/schemas/org.tunaos.Agents.gschema.xml
+      - glib-compile-schemas /app/share/glib-2.0/schemas
+      - install -Dm644 data/icons/hicolor/scalable/apps/org.tunaos.Agents.svg /app/share/icons/hicolor/scalable/apps/org.tunaos.Agents.svg
+      - install -Dm644 data/icons/hicolor/symbolic/apps/org.tunaos.Agents-symbolic.svg /app/share/icons/hicolor/symbolic/apps/org.tunaos.Agents-symbolic.svg
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - target
+          - .flatpak-builder
+          - build-dir
+      - cargo-sources.json

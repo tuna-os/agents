@@ -1,0 +1,12 @@
+# Synthetic, assembled from handshake_providers.transcript and
+# accounts_logout.transcript: what the Accounts page asks on load, for running
+# the app without a real omp:
+#   AGENTS_OMP=target/debug/fake-omp FAKE_OMP_TRANSCRIPT=$PWD/<this file> just run
+
+<< {"type":"ready","protocolVersion":1,"supportedProtocolVersions":[1,2],"maxFrameBytes":1048576,"maxReassembledFrameBytes":67108864,"supportsBashExcludeFromContext":true}
+>> {"id":"1","type":"get_login_providers"}
+<< {"id":"1","type":"response","command":"get_login_providers","success":true,"data":{"providers":[{"id":"google","name":"Gemini API key","available":true,"authenticated":false},{"id":"openai-codex","name":"ChatGPT Plus/Pro (Codex Subscription)","available":true,"authenticated":true},{"id":"anthropic","name":"Anthropic (Claude Pro/Max)","available":true,"authenticated":false},{"id":"zai","name":"Z.AI (GLM Coding Plan · API key)","available":true,"authenticated":false},{"id":"openrouter","name":"OpenRouter","available":true,"authenticated":true},{"id":"github-copilot","name":"GitHub Copilot","available":true,"authenticated":false},{"id":"ollama","name":"Ollama (Local OpenAI-compatible)","available":true,"authenticated":false}]}}
+>> {"id":"2","type":"get_logout_accounts","providerId":"openai-codex"}
+<< {"id":"2","type":"response","command":"get_logout_accounts","success":true,"data":{"accounts":[{"credentialId":2,"provider":"openai-codex","label":"user@example.com","detail":"ChatGPT account user@example.com (stored OAuth credential #2)","type":"oauth","active":true}]}}
+>> {"id":"3","type":"get_logout_accounts","providerId":"openrouter"}
+<< {"id":"3","type":"response","command":"get_logout_accounts","success":true,"data":{"accounts":[{"credentialId":10,"provider":"openrouter","label":"API key #10","detail":"stored API key #10","type":"api_key","active":true}]}}
