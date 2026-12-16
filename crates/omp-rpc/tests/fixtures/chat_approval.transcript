@@ -1,0 +1,33 @@
+# Synthetic, in the shapes of chat_say_hi.transcript (omp 19.4.4) and of
+# omp's source: with `--approval-mode always-ask`, a `bash` call waits for a
+# `select` request whose options are omp's approval labels; the user denies
+# it, so the tool ends with isError and the model answers without it.
+
+<< {"type":"ready","protocolVersion":1,"supportedProtocolVersions":[1,2],"maxFrameBytes":1048576,"maxReassembledFrameBytes":67108864,"supportsBashExcludeFromContext":true}
+>> {"id":"P1","type":"prompt","message":"Clean up the build folder."}
+<< {"id":"P1","type":"response","command":"prompt","success":true}
+<< {"type":"agent_start"}
+<< {"type":"turn_start"}
+<< {"type":"message_start","message":{"role":"user","content":[{"type":"text","text":"Clean up the build folder."}],"attribution":"user","timestamp":1797360244253},"messageId":"msg-1"}
+<< {"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"Clean up the build folder."}],"attribution":"user","timestamp":1797360244253},"messageId":"msg-1"}
+<< {"type":"message_start","message":{"role":"assistant","content":[],"api":"openai-codex-responses","provider":"openai-codex","model":"gpt-6-luna","stopReason":"stop","timestamp":1797360246030},"messageId":"msg-2"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_start","contentIndex":0},"message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"I'll remove `build/`."},"message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_end","contentIndex":0,"content":"I'll remove `build/`."},"message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"toolcall_start","contentIndex":1},"message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"toolcall_end","contentIndex":1,"toolCall":{"type":"toolCall","id":"call_1","name":"bash","arguments":{"command":"rm -rf build"}}},"message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+<< {"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"I'll remove `build/`."},{"type":"toolCall","id":"call_1","name":"bash","arguments":{"command":"rm -rf build"}}],"api":"openai-codex-responses","provider":"openai-codex","model":"gpt-6-luna","stopReason":"toolUse","timestamp":1797360246030},"messageId":"msg-2"}
+<< {"type":"extension_ui_request","id":"a1","method":"select","title":"bash wants to run a command:\n\nrm -rf build","options":["Approve","Approve bash for this session","Deny"]}
+>> {"type":"extension_ui_response","id":"a1","value":"Deny"}
+<< {"type":"tool_execution_start","toolCallId":"call_1","toolName":"bash","args":{"command":"rm -rf build"}}
+<< {"type":"tool_execution_end","toolCallId":"call_1","toolName":"bash","result":{"content":[{"type":"text","text":"Tool call denied by user: bash"}],"details":{},"isError":true},"isError":true}
+<< {"type":"message_start","message":{"role":"toolResult","toolCallId":"call_1","toolName":"bash","content":[{"type":"text","text":"Tool call denied by user: bash"}],"isError":true,"timestamp":1797360248624},"messageId":"msg-3"}
+<< {"type":"message_end","message":{"role":"toolResult","toolCallId":"call_1","toolName":"bash","content":[{"type":"text","text":"Tool call denied by user: bash"}],"isError":true,"timestamp":1797360248624},"messageId":"msg-3"}
+<< {"type":"turn_end"}
+<< {"type":"turn_start"}
+<< {"type":"message_start","message":{"role":"assistant","content":[],"stopReason":"stop","timestamp":1797360249000},"messageId":"msg-4"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"Understood: I left `build/` alone."},"message":{"role":"assistant","content":[]},"messageId":"msg-4"}
+<< {"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Understood: I left `build/` alone."}],"stopReason":"stop","timestamp":1797360249000},"messageId":"msg-4"}
+<< {"type":"turn_end"}
+<< {"type":"agent_end","messages":[]}
+<< {"type":"prompt_result","id":"P1","agentInvoked":true,"status":"completed","sessionSettled":true}

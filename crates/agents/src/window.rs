@@ -1,24 +1,25 @@
 //! The main window and the setup window.
 //!
-//! The main window is a placeholder until the chat lands
-//! (tuna-os/agents#3): it points at sign-in and the default agent, and
-//! shows a prompt passed with `--prompt` so the hand-off from the desktop
-//! can be tested end to end.
+//! The main window is the chat ([`Chat`]): an `AdwNavigationSplitView` that
+//! collapses to one pane below 600sp. `--prompt` reaches it through its
+//! `win.open-prompt` action ([`open_prompt`]).
 
 use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
 
+use crate::chat::Chat;
 use crate::{AccountsPage, DefaultAgentPage, SetupWidget, Toaster};
-
-const PLACEHOLDER: &str = "Chat with your agent here in a coming version. For now, sign in \
-                           to a model provider and choose the desktop’s default agent.";
 
 fn main_menu() -> gio::Menu {
     let menu = gio::Menu::new();
+    let window = gio::Menu::new();
+    window.append(Some("_New Window"), Some("app.new-window"));
+    menu.append_section(None, &window);
     let section = gio::Menu::new();
     section.append(Some("_Preferences"), Some("win.preferences('')"));
+    section.append(Some("_Keyboard Shortcuts"), Some("win.show-help-overlay"));
     section.append(Some("_About Agents"), Some("app.about"));
     menu.append_section(None, &section);
     menu
@@ -26,53 +27,23 @@ fn main_menu() -> gio::Menu {
 
 /// Builds a main window.
 pub fn build(app: &adw::Application) -> adw::ApplicationWindow {
-    let status = adw::StatusPage::builder()
-        .icon_name(crate::APP_ID)
-        .title("Agents")
-        .description(PLACEHOLDER)
-        .build();
-    let buttons = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(12)
-        .halign(gtk::Align::Center)
-        .build();
-    let sign_in = gtk::Button::builder()
-        .label("Sign In to a Provider…")
-        .action_name("win.preferences")
-        .action_target(&"accounts".to_variant())
-        .css_classes(["suggested-action", "pill"])
-        .build();
-    let choose = gtk::Button::builder()
-        .label("Choose Default Agent…")
-        .action_name("win.preferences")
-        .action_target(&"default-agent".to_variant())
-        .css_classes(["pill"])
-        .build();
-    buttons.append(&sign_in);
-    buttons.append(&choose);
-    status.set_child(Some(&buttons));
-
-    let menu = gtk::MenuButton::builder()
-        .icon_name("open-menu-symbolic")
-        .tooltip_text("Main Menu")
-        .menu_model(&main_menu())
-        .primary(true)
-        .build();
-    let header = adw::HeaderBar::new();
-    header.pack_end(&menu);
-    let view = adw::ToolbarView::new();
-    view.add_top_bar(&header);
-    view.set_content(Some(&status));
-
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title("Agents")
-        .default_width(720)
-        .default_height(600)
+        .default_width(960)
+        .default_height(680)
         .width_request(360)
         .height_request(294)
-        .content(&view)
         .build();
+    let chat = Chat::new(&window, main_menu().upcast_ref());
+    if let Some(split) = window.content() {
+        let breakpoint = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse("max-width: 600sp")
+                .expect("the breakpoint condition is valid"),
+        );
+        breakpoint.add_setter(&split, "collapsed", Some(&true.to_value()));
+        window.add_breakpoint(breakpoint);
+    }
     let preferences = gio::ActionEntry::builder("preferences")
         .parameter_type(Some(glib::VariantTy::STRING))
         .activate(|window: &adw::ApplicationWindow, _, page| {
@@ -81,22 +52,23 @@ pub fn build(app: &adw::Application) -> adw::ApplicationWindow {
         })
         .build();
     window.add_action_entries([preferences]);
+    window.set_help_overlay(Some(&crate::shortcuts::window()));
+    // The window keeps its chat for as long as it lives.
+    window.connect_destroy(move |_| {
+        let _ = &chat;
+    });
     window
 }
 
-/// Shows a prompt the window was opened on. Until the chat exists, it is
-/// only shown.
-pub fn set_prompt(window: &adw::ApplicationWindow, prompt: &str) {
-    let status = window
-        .content()
-        .and_downcast::<adw::ToolbarView>()
-        .and_then(|view| view.content())
-        .and_downcast::<adw::StatusPage>();
-    if let Some(status) = status {
-        status.set_description(Some(&format!(
-            "Chat arrives in a coming version, so this prompt cannot be answered yet: “{prompt}”"
-        )));
-    }
+/// Whether `window` is a main (chat) window rather than the setup window.
+pub fn is_main(window: &adw::ApplicationWindow) -> bool {
+    window.lookup_action("open-prompt").is_some()
+}
+
+/// Opens a new conversation in `window` with `prompt` in the composer.
+pub fn open_prompt(window: &adw::ApplicationWindow, prompt: &str) {
+    WidgetExt::activate_action(window, "win.open-prompt", Some(&prompt.to_variant()))
+        .unwrap_or_else(|err| tracing::warn!(%err, "open-prompt"));
 }
 
 fn show_preferences(window: &adw::ApplicationWindow, page: Option<&str>) {

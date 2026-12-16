@@ -1,0 +1,46 @@
+# Synthetic, in the shapes of chat_say_hi.transcript, chat_approval.transcript,
+# chat_sessions.transcript and models.transcript: what the chat window asks
+# on load, then one reply that reads a file, asks before running `bash`
+# (the user denies) and answers in Markdown. For running the app without a
+# real omp, and for screenshots:
+#   AGENTS_OMP=target/debug/fake-omp FAKE_OMP_TRANSCRIPT=$PWD/<this file> \
+#     just run --prompt "Clean up the build folder, then summarise README.md."
+
+<< {"type":"ready","protocolVersion":1,"supportedProtocolVersions":[1,2],"maxFrameBytes":1048576,"maxReassembledFrameBytes":67108864,"supportsBashExcludeFromContext":true}
+>> {"id":"S1","type":"get_state"}
+<< {"id":"S1","type":"response","command":"get_state","success":true,"data":{"model":{"id":"gpt-6-luna","provider":"openai-codex","name":"GPT-6 Luna","contextWindow":272000},"thinkingLevel":"high","isStreaming":false,"sessionId":"01a27b04-a135-7389-b381-54727c996de2","messageCount":0,"queuedMessageCount":0}}
+>> {"id":"M1","type":"get_available_models"}
+<< {"id":"M1","type":"response","command":"get_available_models","success":true,"data":{"models":[{"id":"gpt-6-luna","provider":"openai-codex","name":"GPT-6 Luna","contextWindow":200000,"reasoning":true},{"id":"gpt-5.6-luna","provider":"openai-codex","name":"GPT-5.6 Luna","contextWindow":200000,"reasoning":true},{"id":"anthropic/claude-haiku-4.5","provider":"openrouter","name":"Claude Haiku 4.5","contextWindow":200000,"reasoning":true},{"id":"z-ai/glm-5","provider":"openrouter","name":"GLM 5","contextWindow":200000,"reasoning":true}]}}
+>> {"id":"P1","type":"prompt","message":"Clean up the build folder, then summarise README.md."}
+<< {"id":"P1","type":"response","command":"prompt","success":true}
+<< {"type":"agent_start"}
+<< {"type":"turn_start"}
+<< {"type":"message_start","message":{"role":"user","content":[{"type":"text","text":"Clean up the build folder, then summarise README.md."}]},"messageId":"msg-1"}
+<< {"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"Clean up the build folder, then summarise README.md."}]},"messageId":"msg-1"}
+<< {"type":"message_start","message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"First I'll read "},"message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"`README.md`, then remove `build/`."},"message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"toolcall_end","contentIndex":1,"toolCall":{"type":"toolCall","id":"call_1","name":"read","arguments":{"path":"README.md"}}},"message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"toolcall_end","contentIndex":2,"toolCall":{"type":"toolCall","id":"call_2","name":"bash","arguments":{"command":"rm -rf build"}}},"message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+<< {"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"First I'll read `README.md`, then remove `build/`."},{"type":"toolCall","id":"call_1","name":"read","arguments":{"path":"README.md"}},{"type":"toolCall","id":"call_2","name":"bash","arguments":{"command":"rm -rf build"}}],"stopReason":"toolUse"},"messageId":"msg-2"}
+<< {"type":"tool_execution_start","toolCallId":"call_1","toolName":"read","args":{"path":"README.md"}}
+!sleep 4000
+<< {"type":"tool_execution_end","toolCallId":"call_1","toolName":"read","result":{"content":[{"type":"text","text":"# Agents\n\nTunaOS's AI assistant: a GTK4/libadwaita chat over omp --mode rpc.\n"}],"details":{},"isError":false},"isError":false}
+<< {"type":"extension_ui_request","id":"a1","method":"select","title":"bash wants to run a command:\n\nrm -rf build","options":["Approve","Approve bash for this session","Deny"]}
+>> {"type":"extension_ui_response","id":"a1","value":"Deny"}
+<< {"type":"tool_execution_start","toolCallId":"call_2","toolName":"bash","args":{"command":"rm -rf build"}}
+<< {"type":"tool_execution_end","toolCallId":"call_2","toolName":"bash","result":{"content":[{"type":"text","text":"Tool call denied by user: bash"}],"details":{},"isError":true},"isError":true}
+<< {"type":"turn_end"}
+<< {"type":"turn_start"}
+<< {"type":"message_start","message":{"role":"assistant","content":[]},"messageId":"msg-3"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"I left `build/` alone, since you denied "},"message":{"role":"assistant","content":[]},"messageId":"msg-3"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"the command.\n\n## README.md\n\n**Agents** i"},"message":{"role":"assistant","content":[]},"messageId":"msg-3"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"s TunaOS's AI assistant:\n\n- a *native* G"},"message":{"role":"assistant","content":[]},"messageId":"msg-3"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"TK4/libadwaita app\n- a chat over `omp --"},"message":{"role":"assistant","content":[]},"messageId":"msg-3"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"mode rpc`\n\nTo clean up yourself, run:\n\n`"},"message":{"role":"assistant","content":[]},"messageId":"msg-3"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"``sh\nrm -rf build\n```"},"message":{"role":"assistant","content":[]},"messageId":"msg-3"}
+<< {"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"I left `build/` alone, since you denied the command.\n\n## README.md\n\n**Agents** is TunaOS's AI assistant:\n\n- a *native* GTK4/libadwaita app\n- a chat over `omp --mode rpc`\n\nTo clean up yourself, run:\n\n```sh\nrm -rf build\n```"}],"stopReason":"stop"},"messageId":"msg-3"}
+<< {"type":"turn_end"}
+<< {"type":"agent_end","messages":[]}
+<< {"type":"prompt_result","id":"P1","agentInvoked":true,"status":"completed","sessionSettled":true}
+!eof

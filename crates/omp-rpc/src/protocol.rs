@@ -359,6 +359,37 @@ impl Model {
     }
 }
 
+/// The model a session uses, as `get_state` reports it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ModelRef {
+    /// The model id within its provider.
+    pub id: String,
+    /// The provider id.
+    pub provider: String,
+    /// The display name.
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+/// A session's state (`get_state`). omp reports much more; this is what
+/// the chat shows.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionState {
+    /// The session's id, absent with `--no-session`.
+    #[serde(default)]
+    pub session_id: Option<String>,
+    /// The model, absent when no provider is signed in.
+    #[serde(default)]
+    pub model: Option<ModelRef>,
+    /// Whether a reply is streaming.
+    #[serde(default)]
+    pub is_streaming: bool,
+    /// How many messages the session holds.
+    #[serde(default)]
+    pub message_count: u64,
+}
+
 pub(crate) fn models_from(data: Value) -> Result<Vec<Model>, serde_json::Error> {
     let list = data
         .get("models")

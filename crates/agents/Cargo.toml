@@ -1,6 +1,6 @@
 [package]
 name = "agents"
-description = "Agents, TunaOS's AI assistant: sign in to model providers through omp and choose the default agent"
+description = "Agents, TunaOS's AI assistant: a chat over omp, provider sign-in and the default agent"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,10 +18,12 @@ path = "src/main.rs"
 
 [dependencies]
 adw.workspace = true
+agents-chat.workspace = true
 agents-host.workspace = true
 agents-registry.workspace = true
 gtk.workspace = true
 omp-rpc.workspace = true
+serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
