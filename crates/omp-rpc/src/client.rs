@@ -11,10 +11,11 @@ use futures_util::future::{Either, select};
 use serde_json::{Value, json};
 
 use crate::error::{Error, ExitInfo};
+use crate::events::Message;
 use crate::launcher::Launcher;
 use crate::protocol::{
     Account, Accounts, Frame, LogoutResult, Model, PROTOCOL_VERSION, Provider, Providers, Ready,
-    Response, UiAnswer, UiRequest, models_from,
+    Response, SessionState, UiAnswer, UiRequest, models_from,
 };
 
 /// Exit code 127: the shell's, and `flatpak-spawn`'s, "command not found".
@@ -221,28 +222,16 @@ impl Client {
         let kind = kind.to_owned();
         let sent = self.send_command(&kind, params);
         async move {
-            let receiver = sent?;
-            let reply = match timeout {
-                Some(timeout) => match with_timeout(receiver, timeout).await {
-                    Some(reply) => reply,
-                    None => return Err(Error::Timeout { command: kind }),
-                },
-                None => receiver.await,
-            };
-            let response = reply.map_err(|_| Error::Exited(ExitInfo::default()))??;
-            if response.success {
-                Ok(response.data)
-            } else {
-                Err(Error::from_failure(
-                    &kind,
-                    response.error.unwrap_or_default(),
-                    response.code,
-                ))
-            }
+            let (_, receiver) = sent?;
+            finish(&kind, receiver, timeout).await
         }
     }
 
-    fn send_command(&self, kind: &str, params: Value) -> Result<oneshot::Receiver<Reply>, Error> {
+    fn send_command(
+        &self,
+        kind: &str,
+        params: Value,
+    ) -> Result<(String, oneshot::Receiver<Reply>), Error> {
         let id = format!(
             "agents-{}",
             self.inner.next_id.fetch_add(1, Ordering::Relaxed)
@@ -266,7 +255,7 @@ impl Client {
             lock(&self.inner.pending).remove(&id);
             return Err(err);
         }
-        Ok(rx)
+        Ok((id, rx))
     }
 
     fn write_frame(&self, frame: &Value) -> Result<(), Error> {
@@ -355,6 +344,94 @@ impl Client {
         })
     }
 
+    /// Sends a prompt. Resolves once omp has admitted it; the reply streams
+    /// on [`Client::events`] and ends with `agent_end` and a
+    /// `prompt_result` carrying the returned id.
+    ///
+    /// # Errors
+    ///
+    /// As [`Client::request`].
+    pub fn prompt(&self, message: &str) -> impl Future<Output = Result<String, Error>> + 'static {
+        let sent = self.send_command("prompt", json!({"message": message}));
+        let timeout = self.inner.options.request_timeout;
+        async move {
+            let (id, receiver) = sent?;
+            finish("prompt", receiver, Some(timeout)).await.map(|_| id)
+        }
+    }
+
+    /// Stops the running reply.
+    ///
+    /// # Errors
+    ///
+    /// As [`Client::request`].
+    pub async fn abort(&self) -> Result<(), Error> {
+        self.request("abort", Value::Null).await.map(drop)
+    }
+
+    /// The session's state: its id, model and whether a reply streams.
+    ///
+    /// # Errors
+    ///
+    /// As [`Client::request`].
+    pub async fn state(&self) -> Result<SessionState, Error> {
+        let data = self.request("get_state", Value::Null).await?;
+        decode("get_state", data)
+    }
+
+    /// Every message of the session, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// As [`Client::request`].
+    pub async fn messages(&self) -> Result<Vec<Message>, Error> {
+        let data = self.request("get_messages", Value::Null).await?;
+        Ok(data
+            .as_ref()
+            .and_then(|data| data.get("messages"))
+            .and_then(Value::as_array)
+            .map(|list| list.iter().filter_map(Message::from_value).collect())
+            .unwrap_or_default())
+    }
+
+    /// Chooses the model for the session.
+    ///
+    /// # Errors
+    ///
+    /// As [`Client::request`].
+    pub async fn set_model(&self, provider: &str, model_id: &str) -> Result<(), Error> {
+        self.request(
+            "set_model",
+            json!({"provider": provider, "modelId": model_id}),
+        )
+        .await
+        .map(drop)
+    }
+
+    /// Starts a new, empty session.
+    ///
+    /// # Errors
+    ///
+    /// As [`Client::request`]; [`Error::Cancelled`] when an extension
+    /// vetoed it.
+    pub async fn new_session(&self) -> Result<(), Error> {
+        let data = self.request("new_session", Value::Null).await?;
+        cancellation("new_session", data.as_ref())
+    }
+
+    /// Switches to the saved session with this id (see
+    /// [`crate::sessions`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Client::new_session`].
+    pub async fn switch_session(&self, session_id: &str) -> Result<(), Error> {
+        let data = self
+            .request("switch_session", json!({"sessionId": session_id}))
+            .await?;
+        cancellation("switch_session", data.as_ref())
+    }
+
     /// Signs in to a provider. Resolves when sign-in ends; meanwhile
     /// [`Client::events`] carries the authorization URL
     /// ([`UiRequest::OpenUrl`]), progress, and prompts to answer.
@@ -371,6 +448,51 @@ impl Client {
         let future = self.request_with("login", json!({"providerId": provider_id}), None);
         async move { future.await.map(drop) }
     }
+}
+
+async fn finish(
+    kind: &str,
+    receiver: oneshot::Receiver<Reply>,
+    timeout: Option<Duration>,
+) -> Result<Option<Value>, Error> {
+    let reply = match timeout {
+        Some(timeout) => match with_timeout(receiver, timeout).await {
+            Some(reply) => reply,
+            None => {
+                return Err(Error::Timeout {
+                    command: kind.to_owned(),
+                });
+            }
+        },
+        None => receiver.await,
+    };
+    let response = reply.map_err(|_| Error::Exited(ExitInfo::default()))??;
+    if response.success {
+        Ok(response.data)
+    } else {
+        Err(Error::from_failure(
+            kind,
+            response.error.unwrap_or_default(),
+            response.code,
+        ))
+    }
+}
+
+/// `new_session` and `switch_session` answer `{cancelled}`: an extension
+/// may veto the change.
+fn cancellation(command: &str, data: Option<&Value>) -> Result<(), Error> {
+    if data
+        .and_then(|data| data.get("cancelled"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        return Err(Error::Failed {
+            command: command.to_owned(),
+            message: "An extension kept the current session.".to_owned(),
+            code: None,
+        });
+    }
+    Ok(())
 }
 
 fn decode<T: serde::de::DeserializeOwned>(command: &str, data: Option<Value>) -> Result<T, Error> {

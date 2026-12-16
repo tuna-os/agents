@@ -3,9 +3,10 @@
 //! It plays the transcript named by `FAKE_OMP_TRANSCRIPT`, one directive per
 //! line, and ignores its arguments:
 //!
-//! - `<< {json}`: write this frame on stdout. A `response` frame's `id` is
-//!   replaced by the id of the command it was recorded against, so
-//!   transcripts captured from the real omp replay against any client.
+//! - `<< {json}`: write this frame on stdout. The `id` of a `response` or
+//!   `prompt_result` frame is replaced by the id of the command it was
+//!   recorded against, so transcripts captured from the real omp replay
+//!   against any client.
 //! - `>> {json}`: read one line from stdin and check that it has every field
 //!   of this object. A command's `id` is not compared but remembered.
 //! - `!eof`: read stdin until it closes.
@@ -48,7 +49,7 @@ fn main() -> ExitCode {
                 Ok(frame) => frame,
                 Err(err) => return fail(&format!("bad frame in transcript: {err}")),
             };
-            if frame["type"] == "response"
+            if (frame["type"] == "response" || frame["type"] == "prompt_result")
                 && let Some(id) = frame["id"].as_str().and_then(|id| ids.get(id))
             {
                 frame["id"] = Value::String(id.clone());

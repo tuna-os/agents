@@ -1,0 +1,16 @@
+# Synthetic, in the shapes omp 19.4.4 answers get_state (cut to the fields
+# the chat reads), set_model, switch_session and get_messages with.
+
+<< {"type":"ready","protocolVersion":1,"supportedProtocolVersions":[1,2],"maxFrameBytes":1048576,"maxReassembledFrameBytes":67108864,"supportsBashExcludeFromContext":true}
+>> {"id":"S1","type":"get_state"}
+<< {"id":"S1","type":"response","command":"get_state","success":true,"data":{"model":{"id":"gpt-6-luna","provider":"openai-codex","name":"GPT-6 Luna","contextWindow":272000},"thinkingLevel":"high","isStreaming":false,"sessionId":"01a27b04-a135-7389-b381-54727c996de2","messageCount":0,"queuedMessageCount":0}}
+>> {"id":"M1","type":"set_model","provider":"openrouter","modelId":"anthropic/claude-haiku-4.5"}
+<< {"id":"M1","type":"response","command":"set_model","success":true,"data":{"id":"anthropic/claude-haiku-4.5","provider":"openrouter","name":"Claude Haiku 4.5"}}
+>> {"id":"W1","type":"switch_session","sessionId":"01a12b34-c95d-7786-a43b-871838f8cc06"}
+<< {"id":"W1","type":"response","command":"switch_session","success":true,"data":{"cancelled":false}}
+>> {"id":"G1","type":"get_messages"}
+<< {"id":"G1","type":"response","command":"get_messages","success":true,"data":{"messages":[{"role":"user","content":[{"type":"text","text":"What is in /etc/hostname?"}],"timestamp":1791729192062},{"role":"assistant","content":[{"type":"toolCall","id":"c1","name":"read","arguments":{"path":"/etc/hostname"}}],"stopReason":"toolUse"},{"role":"toolResult","toolCallId":"c1","toolName":"read","content":[{"type":"text","text":"workstation"}],"isError":false},{"role":"assistant","content":[{"type":"text","text":"It says **workstation**."}],"stopReason":"stop"}]}}
+>> {"id":"N1","type":"new_session"}
+<< {"id":"N1","type":"response","command":"new_session","success":true,"data":{"cancelled":true}}
+>> {"id":"W2","type":"switch_session","sessionId":"00000000-0000-4000-8000-000000000000"}
+<< {"id":"W2","type":"response","command":"switch_session","success":false,"error":"Session not found: 00000000-0000-4000-8000-000000000000"}

@@ -1,0 +1,18 @@
+# Synthetic, in the shapes of chat_say_hi.transcript (omp 19.4.4): a reply
+# is stopped with `abort` while it streams; the message ends with
+# stopReason "aborted" and prompt_result says so.
+
+<< {"type":"ready","protocolVersion":1,"supportedProtocolVersions":[1,2],"maxFrameBytes":1048576,"maxReassembledFrameBytes":67108864,"supportsBashExcludeFromContext":true}
+>> {"id":"P1","type":"prompt","message":"Write a long poem."}
+<< {"id":"P1","type":"response","command":"prompt","success":true}
+<< {"type":"agent_start"}
+<< {"type":"turn_start"}
+<< {"type":"message_start","message":{"role":"user","content":[{"type":"text","text":"Write a long poem."}]},"messageId":"msg-1"}
+<< {"type":"message_start","message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+<< {"type":"message_update","assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"Roses are"},"message":{"role":"assistant","content":[]},"messageId":"msg-2"}
+>> {"id":"A1","type":"abort"}
+<< {"id":"A1","type":"response","command":"abort","success":true}
+<< {"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Roses are"}],"stopReason":"aborted"},"messageId":"msg-2"}
+<< {"type":"turn_end"}
+<< {"type":"agent_end","messages":[]}
+<< {"type":"prompt_result","id":"P1","agentInvoked":true,"status":"aborted","sessionSettled":true}

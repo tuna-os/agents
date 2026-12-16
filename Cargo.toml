@@ -16,12 +16,15 @@ repository = "https://github.com/tuna-os/agents"
 omp-rpc = { path = "crates/omp-rpc" }
 agents-host = { path = "crates/agents-host" }
 agents-registry = { path = "crates/agents-registry" }
+agents-chat = { path = "crates/agents-chat" }
 
 async-channel = "2"
 futures-channel = "0.3"
 futures-executor = "0.3"
 futures-timer = "3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+# Markdown for assistant replies; no HTML output or SIMD features needed.
+pulldown-cmark = { version = "0.13", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
