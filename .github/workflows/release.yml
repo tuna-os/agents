@@ -1,6 +1,9 @@
 name: Release
 
-# A pushed v* tag builds Agents and publishes a GitHub release carrying:
+# Builds Agents for a v* tag and publishes a GitHub release. Releases are cut
+# by auto-release.yaml, which tags main and dispatches this workflow on the
+# tag (a tag pushed with the workflow token starts no workflow itself); a tag
+# pushed by hand starts it too. The release carries:
 #
 #   Agents-x86_64.tar.xz              the app's /app tree (bin/, share/), built
 #                                     against org.gnome.Platform//51; what a
@@ -13,7 +16,8 @@ name: Release
 #
 # A dispatch with dry_run (the default) builds, checks and uploads the same
 # files as a workflow artifact and publishes nothing. A dispatch without
-# dry_run re-runs a release that failed, and must be started on the tag.
+# dry_run publishes; it must be started on the tag (auto-release.yaml does
+# this, and it re-runs a release that failed).
 on:
   push:
     tags:

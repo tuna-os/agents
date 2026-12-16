@@ -16,18 +16,34 @@ the tag's version.
 
 ## Cutting a release
 
-1. On a branch, set the version in `Cargo.toml` (`[workspace.package]`) and run
-   `cargo update -w` so `Cargo.lock` follows.
-2. Add a `<release version="X.Y.Z" date="YYYY-MM-DD">` at the top of
-   `<releases>` in `data/org.tunaos.Agents.metainfo.xml`, with a short
-   description.
-3. Merge it, then tag the merge commit and push the tag:
-   ```sh
-   git tag vX.Y.Z origin/main
-   git push origin vX.Y.Z
-   ```
-   The workflow refuses a tag that disagrees with `Cargo.toml` or the
-   metainfo's newest `<release>`.
+Nobody pushes tags. `.github/workflows/auto-release.yaml` runs every day at
+05:00 UTC and releases main when all of these hold:
+
+- something that ships changed since the last release's tag (the crates
+  outside their tests, `data/`, the Flatpak manifest, `Cargo.toml`,
+  `Cargo.lock`, `rust-toolchain.toml`; not docs or CI), as decided by
+  `scripts/ci/release-due.py` (`--selftest` checks its rules);
+- CI (`ci.yml`) passed on main's head commit.
+
+The size comes from Conventional Commits since the last tag: a `feat:` or a
+breaking change (`!:`, `BREAKING CHANGE`) makes a minor release, anything else
+a patch. `scripts/bump-version.sh X.Y.Z` writes the version into `Cargo.toml`,
+`Cargo.lock` and a new `<release>` in `data/org.tunaos.Agents.metainfo.xml`,
+and commits `chore: bump to vX.Y.Z`; the workflow tags that commit, pushes both
+to main (fast-forward only), and dispatches `release.yml` on the tag. A version
+that was never tagged, such as the first `0.1.0`, is released as it is,
+without a bump.
+
+To release now, or force a size:
+
+```sh
+gh workflow run auto-release.yaml -f bump=auto    # or patch, minor, major
+```
+
+Write the release notes into the new `<release>` afterwards if it deserves
+more than the generated GitHub notes; the bump adds it without a
+description. A tag pushed by hand (`vX.Y.Z`, matching `Cargo.toml` and the
+metainfo's newest `<release>`) still releases.
 
 To try the build without publishing, dispatch a dry run (the default for a
 dispatch); the assets land as the run's `release-assets` artifact:

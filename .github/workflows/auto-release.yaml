@@ -1,0 +1,97 @@
+name: Auto release
+
+# Cuts a release when main has shipped something since the last one, so
+# nobody pushes tags. Once a day, batching the day's merges, and only when
+# main's own CI passed on the commit it would release. Modelled on
+# tuna-os/compass's auto-release.yaml.
+#
+# scripts/ci/release-due.py decides whether a release is due and its version.
+# For a bump, scripts/bump-version.sh writes the version into Cargo.toml,
+# Cargo.lock and the metainfo and commits "chore: bump to vX.Y.Z"; a version
+# that was never tagged (the first release) is released as it is. The commit
+# and its tag go to main together. Pushed with the workflow token, the tag
+# starts no workflow by itself, so this dispatches release.yml on it.
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: auto reads the commits; a level forces a release of that size
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write  # push the bump commit and the tag to main
+      actions: write   # dispatch release.yml on the tag
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Self-test the decision
+        run: python3 scripts/ci/release-due.py --selftest
+
+      - name: Is a release due?
+        id: due
+        env:
+          BUMP: ${{ inputs.bump || 'auto' }}
+        run: python3 scripts/ci/release-due.py --bump "$BUMP"
+
+      - name: Did main's CI pass on this commit?
+        id: green
+        if: steps.due.outputs.bump != 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          conclusion=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+            --commit "$sha" --event push --limit 1 --json conclusion --jq '.[0].conclusion // ""')
+          echo "CI on ${sha}: ${conclusion:-not run}"
+          if [[ "$conclusion" != "success" ]]; then
+            echo "::warning::not releasing ${sha}: its CI is '${conclusion:-not run}', not success"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Bump, tag, push to main and start the release
+        if: steps.green.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ steps.due.outputs.bump }}
+          VERSION: ${{ steps.due.outputs.version }}
+          REASON: ${{ steps.due.outputs.reason }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tag="v${VERSION}"
+          if [[ "$BUMP" != "initial" ]]; then
+            # rust-toolchain.toml's channel is installed on first use.
+            ./scripts/bump-version.sh "$VERSION"
+          fi
+          git tag -a "$tag" -m "Agents ${tag}"
+          # Atomic and fast-forward only: if main moved since checkout, nothing
+          # is pushed and tomorrow's run releases the newer commit instead.
+          git push --atomic origin HEAD:main "refs/tags/${tag}"
+          {
+            echo "### Releasing ${tag} (${BUMP})"
+            echo "${REASON}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag" -f dry_run=false
