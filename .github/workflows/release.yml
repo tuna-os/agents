@@ -1,0 +1,226 @@
+name: Release
+
+# A pushed v* tag builds Agents and publishes a GitHub release carrying:
+#
+#   Agents-x86_64.tar.xz              the app's /app tree (bin/, share/), built
+#                                     against org.gnome.Platform//51; what a
+#                                     FlatPark entry downloads as extra-data
+#   org.tunaos.Agents-x86_64.flatpak  a single-file bundle for direct install
+#   *.sha256                          one checksum file per asset
+#
+# x86_64 only, as tuna-os/compass ships. docs/releasing.md explains how to cut
+# a release and what the FlatPark entry consumes.
+#
+# A dispatch with dry_run (the default) builds, checks and uploads the same
+# files as a workflow artifact and publishes nothing. A dispatch without
+# dry_run re-runs a release that failed, and must be started on the tag.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and upload the assets as an artifact; publish no release"
+        type: boolean
+        required: false
+        default: true
+
+# Never cancelled: a release with half its assets is worse than two queued.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# Least privilege by default: a job that needs more says so itself.
+permissions:
+  contents: read
+
+env:
+  ASSET_TARBALL: Agents-x86_64.tar.xz
+  ASSET_BUNDLE: org.tunaos.Agents-x86_64.flatpak
+
+jobs:
+  resolve:
+    name: Resolve the version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      publish: ${{ steps.meta.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the tag against Cargo.toml and the metainfo
+        id: meta
+        shell: bash
+        # Inputs ride in through the environment, never ${{ }} in the script.
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          cargo_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)"
+          metainfo_version="$(grep -o '<release version="[^"]*"' data/org.tunaos.Agents.metainfo.xml \
+            | head -n1 | sed 's/.*"\(.*\)"/\1/')"
+          echo "Cargo.toml: $cargo_version; metainfo's newest release: $metainfo_version"
+
+          publish=true
+          if [[ "$EVENT" == "workflow_dispatch" && "$DRY_RUN" == "true" ]]; then
+            publish=false
+          fi
+
+          if [[ "$publish" == "true" ]]; then
+            if [[ "$REF_TYPE" != "tag" ]]; then
+              echo "::error::A release is published from a tag; dispatch on the tag, or set dry_run." >&2
+              exit 1
+            fi
+            if ! [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Tag '$REF_NAME' is not vX.Y.Z." >&2
+              exit 1
+            fi
+            version="${REF_NAME#v}"
+            if [[ "$version" != "$cargo_version" ]]; then
+              echo "::error::Tag $REF_NAME but Cargo.toml says $cargo_version." >&2
+              exit 1
+            fi
+            if [[ "$version" != "$metainfo_version" ]]; then
+              echo "::error::Tag $REF_NAME but the metainfo's newest <release> is $metainfo_version." >&2
+              exit 1
+            fi
+          else
+            version="$cargo_version"
+            if [[ "$cargo_version" != "$metainfo_version" ]]; then
+              echo "::warning::Cargo.toml ($cargo_version) and the metainfo ($metainfo_version) disagree; a release would fail."
+            fi
+          fi
+          {
+            echo "version=$version"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build x86_64
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # As ci.yml: cargo-sources.json from Cargo.lock, generator pinned.
+      - name: Generate cargo-sources.json
+        env:
+          GENERATOR_REV: 41c20aa10819cdb2a4f3ca171758a96d1955c018
+        run: |
+          python3 -m venv /tmp/fcg
+          /tmp/fcg/bin/pip install --quiet aiohttp tomlkit
+          curl -fsSL -o /tmp/fcg/flatpak-cargo-generator.py \
+            "https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/${GENERATOR_REV}/cargo/flatpak-cargo-generator.py"
+          /tmp/fcg/bin/python /tmp/fcg/flatpak-cargo-generator.py Cargo.lock \
+            -o packaging/flatpak/cargo-sources.json
+      - name: Install flatpak and flatpak-builder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak flatpak-builder
+          flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
+      # Restore only: a release builds from a clean runtime install if the
+      # cache misses, and never writes a cache entry ci.yml would then read.
+      - name: Restore the runtime
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.local/share/flatpak
+          key: flatpak-runtime-${{ runner.os }}-${{ hashFiles('packaging/flatpak/org.tunaos.Agents.yml') }}
+          restore-keys: flatpak-runtime-${{ runner.os }}-
+      - name: Build
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --force-clean \
+            --repo=repo build packaging/flatpak/org.tunaos.Agents.yml
+          flatpak build-bundle repo "$ASSET_BUNDLE" org.tunaos.Agents
+
+      # The /app tree, under one top-level agents/ directory. Only bin/ and
+      # share/: flatpak-builder's manifest.json and debug info stay out.
+      # Reproducible for a given build: sorted, root-owned, mtime the commit's.
+      - name: Pack the tarball
+        run: |
+          set -euo pipefail
+          rm -rf stage && mkdir -p stage/agents
+          cp -a build/files/bin build/files/share stage/agents/
+          epoch="$(git log -1 --format=%ct)"
+          tar --sort=name --owner=0 --group=0 --numeric-owner \
+            --mtime="@${epoch}" -C stage -cJf "$ASSET_TARBALL" agents
+          tar -tJf "$ASSET_TARBALL"
+
+      # Both assets must run on the GNOME 51 runtime and report the version
+      # the release is for. The bundle is installed and run as users run it;
+      # the tarball's binary runs inside that same sandbox, as FlatPark's
+      # wrapper will run it from /app/extra.
+      - name: Check the assets
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          for f in agents/bin/agents \
+                   agents/share/applications/org.tunaos.Agents.desktop \
+                   agents/share/metainfo/org.tunaos.Agents.metainfo.xml \
+                   agents/share/glib-2.0/schemas/gschemas.compiled \
+                   agents/share/icons/hicolor/scalable/apps/org.tunaos.Agents.svg; do
+            test -e "stage/$f" || { echo "::error::$f missing from the tarball"; exit 1; }
+          done
+          flatpak install --user --noninteractive --assumeyes "./$ASSET_BUNDLE"
+          want="Agents $VERSION"
+          got_bundle="$(flatpak run org.tunaos.Agents --version)"
+          got_tarball="$(flatpak run --filesystem="$PWD/stage:ro" \
+            --command="$PWD/stage/agents/bin/agents" org.tunaos.Agents --version)"
+          echo "bundle:  $got_bundle"
+          echo "tarball: $got_tarball"
+          [[ "$got_bundle" == "$want" && "$got_tarball" == "$want" ]] \
+            || { echo "::error::expected '$want'"; exit 1; }
+
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          sha256sum "$ASSET_TARBALL" > "$ASSET_TARBALL.sha256"
+          sha256sum "$ASSET_BUNDLE" > "$ASSET_BUNDLE.sha256"
+          cat ./*.sha256
+          ls -l "$ASSET_TARBALL" "$ASSET_BUNDLE"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: |
+            ${{ env.ASSET_TARBALL }}
+            ${{ env.ASSET_TARBALL }}.sha256
+            ${{ env.ASSET_BUNDLE }}
+            ${{ env.ASSET_BUNDLE }}.sha256
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: [resolve, build]
+    if: needs.resolve.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+      - name: Create the release, or refresh a failed one's assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          sha256sum -c ./*.sha256
+          files=("$ASSET_TARBALL" "$ASSET_TARBALL.sha256" "$ASSET_BUNDLE" "$ASSET_BUNDLE.sha256")
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "${files[@]}" --verify-tag --title "$TAG" \
+              --generate-notes --latest --repo "$GITHUB_REPOSITORY"
+          fi
