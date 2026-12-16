@@ -6,11 +6,13 @@ version = 4
 name = "agents"
 version = "0.1.0"
 dependencies = [
+ "agents-chat",
  "agents-host",
  "agents-registry",
  "gtk4",
  "libadwaita",
  "omp-rpc",
+ "serde_json",
  "tracing",
  "tracing-subscriber",
 ]

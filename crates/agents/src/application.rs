@@ -1,6 +1,7 @@
 use adw::prelude::*;
 use gtk::{gio, glib};
 
+use crate::launch::Request;
 use crate::window;
 
 /// This app's id.
@@ -25,38 +26,7 @@ pub fn run() -> glib::ExitCode {
         .application_id(APP_ID)
         .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
         .build();
-    app.add_main_option(
-        "prompt",
-        glib::Char::from(b'p'),
-        glib::OptionFlags::NONE,
-        glib::OptionArg::String,
-        "Open on a prompt",
-        Some("TEXT"),
-    );
-    app.add_main_option(
-        "new-window",
-        glib::Char::from(0),
-        glib::OptionFlags::NONE,
-        glib::OptionArg::None,
-        "Open a new window",
-        None,
-    );
-    app.add_main_option(
-        "setup",
-        glib::Char::from(0),
-        glib::OptionFlags::NONE,
-        glib::OptionArg::None,
-        "Choose the default agent and sign in, as on first run",
-        None,
-    );
-    app.add_main_option(
-        "version",
-        glib::Char::from(0),
-        glib::OptionFlags::NONE,
-        glib::OptionArg::None,
-        "Print the version and exit",
-        None,
-    );
+    crate::launch::add_options(&app);
     app.connect_handle_local_options(|_, options| {
         if options.contains("version") {
             println!("Agents {VERSION}");
@@ -76,35 +46,36 @@ fn startup(app: &adw::Application) {
     let about = gio::ActionEntry::builder("about")
         .activate(|app: &adw::Application, _, _| show_about(app))
         .build();
-    app.add_action_entries([quit, about]);
+    let new_window = gio::ActionEntry::builder("new-window")
+        .activate(|app: &adw::Application, _, _| window::build(app).present())
+        .build();
+    app.add_action_entries([quit, about, new_window]);
     app.set_accels_for_action("app.quit", &["<Control>q"]);
     app.set_accels_for_action("window.close", &["<Control>w"]);
     app.set_accels_for_action("win.preferences('')", &["<Control>comma"]);
+    app.set_accels_for_action("win.new-chat", &["<Control>n"]);
+    app.set_accels_for_action("app.new-window", &["<Control><Shift>n"]);
+    app.set_accels_for_action("win.show-help-overlay", &["<Control>question"]);
 }
 
 fn command_line(
     app: &adw::Application,
     command_line: &gio::ApplicationCommandLine,
 ) -> glib::ExitCode {
-    let options = command_line.options_dict();
-    let prompt = options
-        .lookup::<String>("prompt")
-        .ok()
-        .flatten()
-        .filter(|prompt| !prompt.trim().is_empty());
-    if options.contains("setup") {
+    let request = Request::from_options(&command_line.options_dict());
+    if request.setup {
         window::present_setup(app);
         return glib::ExitCode::SUCCESS;
     }
     let existing = app
         .active_window()
         .and_then(|window| window.downcast::<adw::ApplicationWindow>().ok())
-        .filter(|_| !options.contains("new-window"));
+        .filter(|window| !request.new_window && window::is_main(window));
     let window = existing.unwrap_or_else(|| window::build(app));
-    if let Some(prompt) = prompt {
-        window::set_prompt(&window, &prompt);
-    }
     window.present();
+    if let Some(prompt) = request.prompt {
+        window::open_prompt(&window, &prompt);
+    }
     glib::ExitCode::SUCCESS
 }
 
@@ -117,7 +88,7 @@ fn show_about(app: &adw::Application) {
         .website("https://github.com/tuna-os/agents")
         .issue_url("https://github.com/tuna-os/agents/issues")
         .license_type(gtk::License::Gpl30Only)
-        .comments("TunaOS’s AI assistant. Sign-in and models come from Oh My Pi.")
+        .comments("TunaOS’s AI assistant. Chats, sign-in and models come from Oh My Pi.")
         .build();
     about.present(app.active_window().as_ref());
 }

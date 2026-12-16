@@ -13,8 +13,11 @@ flatpak run org.tunaos.Agents
 
 ## How omp is reached
 
-Agents does not bundle omp. It runs the **host's** omp with
-`flatpak-spawn --host --watch-bus <path-to-omp> --mode rpc --no-session --no-extensions`:
+Agents does not bundle omp (docs/adr/0001-host-omp.md). It runs the **host's** omp with
+`flatpak-spawn --host --watch-bus <path-to-omp> --mode rpc --no-session --no-extensions`
+for sign-in and models, and with
+`--mode rpc --allow-home --approval-mode always-ask --cwd <home>` for the chat,
+so every tool that writes or runs something asks first:
 
 - Sign-in must land where every other omp-based tool finds it: omp keeps
   credentials in the user's home on the host. A bundled omp would sign in to
@@ -36,6 +39,8 @@ the host, where the browser is.
 | --- | --- | --- |
 | `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11`, `--device=dri` | A GTK app's display. | No. |
 | `--talk-name=org.freedesktop.Flatpak` | `flatpak-spawn --host` for: omp (sign-in, models), the `PATH` probe for command-line agents, `flatpak list` (which agent apps are installed), `gsettings` for Tuna's `org.tuna.shell default-agent`, and the terminal for `omp login <provider>`. | Not without giving up the host's omp. It is equivalent to running unsandboxed commands as the user, so everything run through it is a fixed program with arguments, never a shell string built from input. |
+
+| `--filesystem=~/.omp/agent/sessions:ro` | The chat's sidebar lists omp's saved sessions; RPC mode has no command that lists them. | Already one folder, read-only. |
 
 No network permission: the app itself talks to nothing; omp on the host does.
 Opening links (sign-in pages, `appstream://` for Install) uses the OpenURI

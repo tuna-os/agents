@@ -5,6 +5,7 @@
 //! finds them, and omp updates itself as it always does. Inside the sandbox
 //! it is started with `flatpak-spawn --host --watch-bus`, so it ends with
 //! the app. `AGENTS_OMP` names another omp (or a stand-in) for development.
+//! docs/adr/0001-host-omp.md records why.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -43,6 +44,16 @@ pub async fn launcher() -> Result<Launcher, Error> {
     let path = path().await?;
     let host = HostRunner::detect();
     Ok(Launcher::rpc_through(host.prefix(true), &path).unwrap_or_else(|| Launcher::rpc(&path)))
+}
+
+/// A new omp for a chat window: sessions saved, the user's extensions
+/// loaded, tools that write or run asking first ([`omp_rpc::CHAT_ARGS`]),
+/// working in the home directory.
+pub async fn connect_chat() -> Result<Client, Error> {
+    let path = path().await?;
+    let home = gtk::glib::home_dir();
+    let launcher = Launcher::chat(HostRunner::detect().prefix(true), &path, &home);
+    Client::connect(&launcher, Options::default()).await
 }
 
 /// A new connection to omp.

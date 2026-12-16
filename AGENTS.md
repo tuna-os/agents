@@ -4,12 +4,13 @@ Agents (`org.tunaos.Agents`) is TunaOS's AI assistant: a Rust GTK4/libadwaita ap
 
 The Cargo workspace is in `crates/`:
 
-- `omp-rpc`: the client for `omp --mode rpc` (JSON lines on stdio). No GTK, no async runtime: process I/O runs on its own threads and its futures can be polled by glib's main context. The chat (#3) builds on its `Client` and `Event` stream, so keep it general.
+- `omp-rpc`: the client for `omp --mode rpc` (JSON lines on stdio). No GTK, no async runtime: process I/O runs on its own threads and its futures can be polled by glib's main context. The chat builds on its `Client` and `Event` stream, so keep it general.
+- `agents-chat`: the chat's model without GTK: omp's agent events folded into a `Transcript`, and reply Markdown into blocks a label shows. Tested against `crates/omp-rpc/tests/fixtures/chat_*.transcript`.
 - `agents-registry`: TunaOS's shared agent registry and the rules of the `default-agent` setting (which ids, which backend, what may be written). Pure logic.
 - `agents-host`: running programs on the host from the sandbox (`flatpak-spawn --host`), PATH probing, `flatpak list`, GVariant strings, terminal choice. Blocking; call it off the main loop.
 - `agents`: the app. Presentation only: it turns state into libadwaita widgets.
 
-A decision a test would want to check belongs in a crate that can be tested without a display.
+A decision a test would want to check belongs in a crate that can be tested without a display. Architecture decisions are recorded in `docs/adr/`.
 
 ## Shared contracts
 

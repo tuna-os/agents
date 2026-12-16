@@ -2,12 +2,11 @@
 
 TunaOS's AI assistant (`org.tunaos.Agents`), a GTK 4 and libadwaita app.
 
-This first version does two things:
+It does three things:
 
+- **Chat**: talk to your agent in a native window. Replies stream with Markdown, tool calls show collapsed with their status, Escape stops a reply, the model is picked from the header, and saved chats are listed in the sidebar to resume. The chat is Oh My Pi (`omp --mode rpc`) on the host, which asks before any tool writes or runs something; each question is a dialog, and closing it is a no ([ADR 1](docs/adr/0001-host-omp.md)). `agents --prompt "<text>"` opens a new chat with the prompt ready to send, in the running window if there is one; `--new-window` opens another.
 - **Accounts**: sign in to the model providers you use (Anthropic, OpenAI, Google, OpenRouter and about a hundred more) and sign out of them. Sign-in goes through Oh My Pi (`omp`), so the credentials are the ones `omp` in the terminal uses.
 - **Default Agent**: choose which agent the desktop opens when you ask for help: Agents (recommended), the Claude, ChatGPT/Codex or Antigravity apps, or a command-line agent found on your `PATH`. The default is None, and with None every agent feature stays off. On Tuna Desktop the choice is `org.tuna.shell default-agent`; elsewhere it is this app's own `org.tunaos.Agents default-agent`.
-
-The chat itself comes next (tuna-os/agents#3).
 
 ## Requirements
 

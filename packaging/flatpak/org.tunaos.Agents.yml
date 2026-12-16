@@ -27,6 +27,8 @@ finish-args:
   # for command-line agents, `flatpak list`, `gsettings` for Tuna's
   # org.tuna.shell default-agent, and the terminal for `omp login`.
   - --talk-name=org.freedesktop.Flatpak
+  # The chat's sidebar lists omp's saved sessions (RPC mode cannot list them).
+  - --filesystem=~/.omp/agent/sessions:ro
 
 modules:
   - name: agents
