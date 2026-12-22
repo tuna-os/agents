@@ -154,15 +154,25 @@ impl Chat {
             window.add_action(&action);
         }
 
-        // Escape stops a reply. Bubble phase, so an open dialog closes first;
-        // while nothing streams `win.abort` is disabled and Escape passes on.
-        let shortcuts = gtk::ShortcutController::new();
-        shortcuts.set_propagation_phase(gtk::PropagationPhase::Bubble);
-        shortcuts.add_shortcut(gtk::Shortcut::new(
-            gtk::ShortcutTrigger::parse_string("Escape"),
-            Some(gtk::NamedAction::new("win.abort")),
-        ));
-        window.add_controller(shortcuts);
+        // Escape stops a reply; while nothing streams `win.abort` is disabled
+        // and Escape passes on. On the conversation, because in a narrow
+        // window the split view takes Escape as "back to the chats" before it
+        // reaches the window. On the window too, for focus in the sidebar.
+        for widget in [
+            self.inner.content.child(),
+            Some(window.clone().upcast::<gtk::Widget>()),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let shortcuts = gtk::ShortcutController::new();
+            shortcuts.set_propagation_phase(gtk::PropagationPhase::Bubble);
+            shortcuts.add_shortcut(gtk::Shortcut::new(
+                gtk::ShortcutTrigger::parse_string("Escape"),
+                Some(gtk::NamedAction::new("win.abort")),
+            ));
+            widget.add_controller(shortcuts);
+        }
     }
 
     fn connect_widgets(&self, retry: &gtk::Button, scroller: &gtk::ScrolledWindow) {
@@ -376,6 +386,7 @@ impl Chat {
                     }
                     Event::Exited(info) => {
                         tracing::warn!(?info, "omp exited");
+                        chat.inner.dialogs.close_all();
                         let changes = chat.inner.transcript.borrow_mut().stop();
                         chat.render(&changes);
                         chat.inner.client.replace(None);
