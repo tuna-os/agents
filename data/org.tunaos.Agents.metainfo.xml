@@ -10,10 +10,12 @@
   </developer>
   <description>
     <p>
-      Agents is TunaOS’s AI assistant. Sign in to the model providers you use, and choose
-      which agent the desktop opens when you ask it for help.
+      Agents is TunaOS’s AI assistant. Chat with the model you choose. It can read your files
+      and run commands, and it asks you before it changes or runs anything.
     </p>
     <ul>
+      <li>Chat in a native window, and come back to saved chats</li>
+      <li>See each command before it runs, and allow or deny it</li>
       <li>Sign in to Anthropic, OpenAI, Google, OpenRouter and many more providers through Oh My Pi</li>
       <li>See and sign out of the accounts on this computer</li>
       <li>Choose the desktop’s default agent: Agents, a desktop app, or a command-line agent</li>
@@ -27,6 +29,24 @@
   <url type="homepage">https://github.com/tuna-os/agents</url>
   <url type="bugtracker">https://github.com/tuna-os/agents/issues</url>
   <url type="vcs-browser">https://github.com/tuna-os/agents</url>
+  <branding>
+    <color type="primary" scheme_preference="light">#99c1f1</color>
+    <color type="primary" scheme_preference="dark">#1a5fb4</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Chat with your agent</caption>
+      <image>https://raw.githubusercontent.com/tuna-os/agents/main/docs/screenshots/chat.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Nothing runs until you allow it</caption>
+      <image>https://raw.githubusercontent.com/tuna-os/agents/main/docs/screenshots/approval.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Sign in to the providers you use</caption>
+      <image>https://raw.githubusercontent.com/tuna-os/agents/main/docs/screenshots/accounts.png</image>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
   <requires>
     <display_length compare="ge">360</display_length>
@@ -39,7 +59,7 @@
   <releases>
     <release version="0.1.0" date="2026-12-15">
       <description>
-        <p>First release: provider sign-in and the default agent.</p>
+        <p>First release: chat, provider sign-in and the default agent.</p>
       </description>
     </release>
   </releases>
