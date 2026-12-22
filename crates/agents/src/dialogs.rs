@@ -153,7 +153,31 @@ impl Dialogs {
         });
         self.open.borrow_mut().insert(id, (dialog.clone(), answer));
         dialog.present(Some(parent));
+        focus_default(&dialog);
     }
+
+    /// Closes every open question without an answer: omp is gone.
+    pub fn close_all(&self) {
+        let open: Vec<_> = self.open.borrow_mut().drain().collect();
+        for (_, (dialog, answer)) in open {
+            answer.sent.set(true);
+            dialog.force_close();
+        }
+    }
+}
+
+/// Puts the keyboard focus on the default response when it is a button to
+/// decline with. In a narrow window libadwaita gives the focus to the middle
+/// button instead, so Enter answered a tool approval with "Approve … for this
+/// session". Questions with a text field keep the focus there.
+fn focus_default(dialog: &adw::AlertDialog) {
+    if dialog.default_response() != Some(dialog.close_response()) {
+        return;
+    }
+    let Some(button) = dialog.default_widget() else {
+        return;
+    };
+    dialog.set_focus(Some(&button));
 }
 
 /// The first line as the heading and the rest as the body, unless the
