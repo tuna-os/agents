@@ -12,6 +12,8 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use omp_rpc::SessionInfo;
 
+use crate::omp;
+
 /// The most a conversation's column grows, in pixels.
 const COLUMN_WIDTH: i32 = 800;
 
@@ -23,6 +25,9 @@ pub struct Parts {
     pub stack: gtk::Stack,
     pub problem: adw::StatusPage,
     pub retry: gtk::Button,
+    /// Opens the Oh My Pi website; shown while omp is not installed.
+    pub get_omp: gtk::Button,
+    pub composer_bar: gtk::Widget,
     pub banner: adw::Banner,
     pub scroller: gtk::ScrolledWindow,
     pub items: gtk::Box,
@@ -90,6 +95,8 @@ pub fn build(menu: &gio::MenuModel) -> Parts {
         stack: conversation.stack,
         problem: conversation.problem,
         retry: conversation.retry,
+        get_omp: conversation.get_omp,
+        composer_bar,
         banner,
         scroller: conversation.scroller,
         items: conversation.items,
@@ -123,7 +130,6 @@ fn sidebar(menu: &gio::MenuModel) -> (adw::NavigationPage, gtk::ListBox, gtk::St
         .child(&list)
         .build();
     let empty = adw::StatusPage::builder()
-        .icon_name("chat-message-new-symbolic")
         .title("No Chats")
         .description("Chats you start are saved here")
         .css_classes(["compact"])
@@ -148,6 +154,7 @@ struct Conversation {
     stack: gtk::Stack,
     problem: adw::StatusPage,
     retry: gtk::Button,
+    get_omp: gtk::Button,
     scroller: gtk::ScrolledWindow,
     items: gtk::Box,
 }
@@ -173,12 +180,24 @@ fn conversation() -> Conversation {
 
     let retry = gtk::Button::builder()
         .label("Try Again")
-        .halign(gtk::Align::Center)
+        .css_classes(["pill"])
+        .build();
+    let get_omp = gtk::Button::builder()
+        .label("Get Oh My Pi")
+        .tooltip_text(omp::WEBSITE)
         .css_classes(["pill", "suggested-action"])
         .build();
+    get_omp.connect_clicked(omp::open_website);
+    let buttons = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(12)
+        .halign(gtk::Align::Center)
+        .build();
+    buttons.append(&get_omp);
+    buttons.append(&retry);
     let problem = adw::StatusPage::builder()
         .icon_name("dialog-warning-symbolic")
-        .child(&retry)
+        .child(&buttons)
         .build();
 
     let items = gtk::Box::builder()
@@ -211,6 +230,7 @@ fn conversation() -> Conversation {
         stack,
         problem,
         retry,
+        get_omp,
         scroller,
         items,
     }

@@ -19,6 +19,7 @@ struct Inner {
     problem: adw::PreferencesGroup,
     signed_in: adw::PreferencesGroup,
     providers: adw::PreferencesGroup,
+    get_omp: gtk::Button,
     search: gtk::SearchEntry,
     rows: RefCell<Vec<(adw::PreferencesGroup, gtk::Widget)>>,
     provider_rows: RefCell<Vec<(adw::ActionRow, String)>>,
@@ -54,10 +55,22 @@ impl AccountsPage {
         let problem = adw::PreferencesGroup::builder().visible(false).build();
         let retry = gtk::Button::builder()
             .label("Try Again")
-            .halign(gtk::Align::Center)
             .css_classes(["pill"])
             .build();
-        problem.add(&retry);
+        let get_omp = gtk::Button::builder()
+            .label("Get Oh My Pi")
+            .tooltip_text(omp::WEBSITE)
+            .css_classes(["pill", "suggested-action"])
+            .build();
+        get_omp.connect_clicked(omp::open_website);
+        let buttons = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(12)
+            .halign(gtk::Align::Center)
+            .build();
+        buttons.append(&get_omp);
+        buttons.append(&retry);
+        problem.add(&buttons);
         let signed_in = adw::PreferencesGroup::builder().title("Signed In").build();
         let search = gtk::SearchEntry::builder()
             .placeholder_text("Search providers")
@@ -77,6 +90,7 @@ impl AccountsPage {
                 problem,
                 signed_in,
                 providers,
+                get_omp,
                 search,
                 rows: RefCell::default(),
                 provider_rows: RefCell::default(),
@@ -128,6 +142,7 @@ impl AccountsPage {
         let this = self.clone();
         glib::spawn_future_local(async move {
             this.clear();
+            this.show_problem(false);
             let spinner = gtk::Spinner::builder().spinning(true).build();
             let loading = adw::ActionRow::builder().title("Asking Oh My Pi…").build();
             loading.add_suffix(&spinner);
@@ -137,7 +152,7 @@ impl AccountsPage {
             this.inner.loading.set(false);
             match result {
                 Ok((providers, accounts)) => {
-                    this.inner.problem.set_visible(false);
+                    this.show_problem(false);
                     this.show(&providers, accounts);
                     for f in this.inner.on_change.borrow().iter() {
                         f(&providers);
@@ -145,6 +160,9 @@ impl AccountsPage {
                 }
                 Err(err) => {
                     this.inner.client.replace(None);
+                    this.inner
+                        .get_omp
+                        .set_visible(matches!(err, Error::NotFound));
                     this.inner.problem.set_title(if err.is_missing_or_old() {
                         "Oh My Pi Is Needed"
                     } else {
@@ -153,7 +171,7 @@ impl AccountsPage {
                     this.inner
                         .problem
                         .set_description(Some(&omp::describe(&err)));
-                    this.inner.problem.set_visible(true);
+                    this.show_problem(true);
                 }
             }
         });
@@ -181,6 +199,13 @@ impl AccountsPage {
             }
         }
         Ok((providers, accounts))
+    }
+
+    /// Shows the problem instead of the two lists, or the lists.
+    fn show_problem(&self, problem: bool) {
+        self.inner.problem.set_visible(problem);
+        self.inner.signed_in.set_visible(!problem);
+        self.inner.providers.set_visible(!problem);
     }
 
     fn add(&self, group: &adw::PreferencesGroup, row: &impl IsA<gtk::Widget>) {

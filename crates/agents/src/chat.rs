@@ -31,6 +31,8 @@ struct Inner {
     toasts: adw::ToastOverlay,
     stack: gtk::Stack,
     problem: adw::StatusPage,
+    get_omp: gtk::Button,
+    composer_bar: gtk::Widget,
     banner: adw::Banner,
     items: gtk::Box,
     widgets: RefCell<Vec<gtk::Widget>>,
@@ -81,6 +83,8 @@ impl Chat {
                 toasts: parts.toasts,
                 stack: parts.stack,
                 problem: parts.problem,
+                get_omp: parts.get_omp,
+                composer_bar: parts.composer_bar,
                 banner: parts.banner,
                 items: parts.items,
                 widgets: RefCell::default(),
@@ -106,6 +110,7 @@ impl Chat {
         this.add_actions(window);
         this.connect_widgets(&parts.retry, &parts.scroller);
         this.set_streaming(false);
+        this.update_actions();
         this.connect();
         this.refresh_sessions();
         this
@@ -191,6 +196,11 @@ impl Chat {
             glib::Propagation::Proceed
         });
         self.inner.composer.add_controller(keys);
+        let weak = self.weak();
+        self.inner
+            .composer
+            .buffer()
+            .connect_changed(move |_| with(&weak, |chat| chat.update_actions()));
 
         let weak = self.weak();
         self.inner
@@ -240,11 +250,32 @@ impl Chat {
             .and_downcast::<gio::SimpleAction>()
     }
 
+    /// Lets the user send a message or start a chat only when that works.
+    fn update_actions(&self) {
+        let connected = self.inner.client.borrow().is_some();
+        let has_text = !self.composer_text().trim().is_empty();
+        if let Some(send) = self.action("send") {
+            send.set_enabled(connected && has_text && !self.inner.sending.get());
+        }
+        if let Some(new_chat) = self.action("new-chat") {
+            new_chat.set_enabled(connected);
+        }
+    }
+
+    /// Shows what went wrong instead of the conversation. The composer and
+    /// the model picker hide: they do nothing without omp.
     fn show_problem(&self, title: &str, description: &str) {
+        self.inner
+            .problem
+            .set_icon_name(Some("dialog-warning-symbolic"));
+        self.inner.get_omp.set_visible(false);
+        self.inner.composer_bar.set_visible(false);
+        self.inner.model_button.set_visible(false);
         self.inner.problem.set_title(title);
         self.inner.problem.set_description(Some(description));
         self.inner.stack.set_visible_child_name("problem");
         self.inner.composer.set_sensitive(false);
+        self.update_actions();
     }
 
     fn show_conversation(&self) {
@@ -253,12 +284,17 @@ impl Chat {
             .stack
             .set_visible_child_name(if empty { "welcome" } else { "chat" });
         self.inner.composer.set_sensitive(true);
+        self.update_actions();
     }
 
     /// Starts omp, then reads the session's state and the models.
     fn connect(&self) {
         self.inner.stack.set_visible_child_name("loading");
+        self.inner.composer_bar.set_visible(true);
         self.inner.composer.set_sensitive(false);
+        self.inner.model_button.set_visible(true);
+        self.inner.model_button.set_sensitive(false);
+        self.inner.model_button.set_label("Loading Models…");
         if let Some(old) = self.inner.client.take() {
             old.close();
         }
@@ -275,10 +311,17 @@ impl Chat {
                     chat.show_conversation();
                     chat.inner.composer.grab_focus();
                 }
-                Err(Error::NotFound) => chat.show_problem(
-                    "Oh My Pi Is Not Installed",
-                    "Agents chats through Oh My Pi (omp). Install it, then try again.",
-                ),
+                Err(Error::NotFound) => {
+                    chat.show_problem(
+                        "Install Oh My Pi to Chat",
+                        "Agents works through Oh My Pi (omp), a separate free program. Its \
+                         website shows how to install it. Come back here when it is installed.",
+                    );
+                    chat.inner.get_omp.set_visible(true);
+                    chat.inner
+                        .problem
+                        .set_icon_name(Some("folder-download-symbolic"));
+                }
                 Err(err) => chat.show_problem("Oh My Pi Did Not Start", &omp::describe(&err)),
             }
         });
@@ -488,7 +531,6 @@ impl Chat {
         }
         let Some(client) = self.client() else { return };
         self.inner.sending.set(true);
-        self.inner.send.set_sensitive(false);
         self.inner.composer.buffer().set_text("");
         self.inner.follow.set(true);
         let prompt = text.to_owned();
@@ -497,11 +539,11 @@ impl Chat {
             let result = client.prompt(&prompt).await;
             with(&weak, |chat| {
                 chat.inner.sending.set(false);
-                chat.inner.send.set_sensitive(true);
                 if let Err(err) = result {
                     chat.inner.composer.buffer().set_text(&prompt);
                     chat.toast(&format!("The message could not be sent: {err}"));
                 }
+                chat.update_actions();
             });
         });
     }

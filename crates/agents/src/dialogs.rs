@@ -193,17 +193,55 @@ fn split(text: &str) -> (String, Option<String>) {
     }
 }
 
+/// What a tool approval asks: omp's sentence, and below it what the tool
+/// would do (a command, a path, a diff), if omp says.
+fn approval_text(title: &str) -> (String, Option<String>) {
+    match title.trim().split_once('\n') {
+        Some((summary, details)) => (
+            summary.trim().to_owned(),
+            Some(details.trim_matches('\n').to_owned()),
+        ),
+        None => (title.trim().to_owned(), None),
+    }
+}
+
+/// A command or diff, in a monospace card that scrolls when it is long.
+fn code(text: &str) -> gtk::Widget {
+    let label = gtk::Label::builder()
+        .label(text)
+        .selectable(true)
+        .wrap(true)
+        .wrap_mode(gtk::pango::WrapMode::WordChar)
+        .xalign(0.0)
+        .margin_top(12)
+        .margin_bottom(12)
+        .margin_start(12)
+        .margin_end(12)
+        .css_classes(["monospace"])
+        .build();
+    gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(true)
+        .max_content_height(240)
+        .child(&label)
+        .css_classes(["card"])
+        .build()
+        .upcast()
+}
+
 fn select(title: &str, options: &[String], answer: Rc<Answer>) -> adw::AlertDialog {
     let approval = options.iter().any(|option| option == DENY);
-    let (heading, body) = if approval {
-        (
-            "Allow This Action?".to_owned(),
-            Some(title.trim().to_owned()),
-        )
+    let (heading, body, details) = if approval {
+        let (summary, details) = approval_text(title);
+        ("Allow This Action?".to_owned(), Some(summary), details)
     } else {
-        split(title)
+        let (heading, body) = split(title);
+        (heading, body, None)
     };
     let dialog = adw::AlertDialog::builder().heading(&heading).build();
+    if let Some(details) = details {
+        dialog.set_extra_child(Some(&code(&details)));
+    }
     if let Some(body) = body {
         dialog.set_body(&body);
     }
@@ -339,4 +377,24 @@ fn input(
         }
     });
     dialog
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_approval_separates_the_command_from_the_question() {
+        assert_eq!(
+            approval_text("bash wants to run a command:\n\nls\n  | wc -l\n"),
+            (
+                "bash wants to run a command:".to_owned(),
+                Some("ls\n  | wc -l".to_owned())
+            )
+        );
+        assert_eq!(
+            approval_text("write wants to change a file"),
+            ("write wants to change a file".to_owned(), None)
+        );
+    }
 }

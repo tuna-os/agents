@@ -11,8 +11,21 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 
 use agents_host::HostRunner;
-use gtk::gio;
+use gtk::{gio, prelude::*};
 use omp_rpc::{Client, Error, Launcher, Options};
+
+/// Where to get omp, and how to install it.
+pub const WEBSITE: &str = "https://omp.sh";
+
+/// Opens [`WEBSITE`] in the browser, from `widget`'s window.
+pub fn open_website(widget: &impl IsA<gtk::Widget>) {
+    let window = widget.root().and_downcast::<gtk::Window>();
+    gtk::UriLauncher::new(WEBSITE).launch(window.as_ref(), gio::Cancellable::NONE, |result| {
+        if let Err(err) = result {
+            tracing::warn!(%err, "opening {WEBSITE}");
+        }
+    });
+}
 
 thread_local! {
     static OMP: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
