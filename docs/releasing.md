@@ -59,16 +59,17 @@ that exists.
 ## FlatPark
 
 FlatPark lists an app by downloading the developer's own release at install
-time (extra-data) and unpacking it into `/app/extra`. Its entry lives in
+time (extra-data) and unpacking it into `/app/extra`. Agents is listed since
+2026-12-16 (flatpark/flatpark#2152). Its entry lives in
 `registry/org.tunaos.Agents/` of flatpark/flatpark, modelled on
 `registry/org.tunaos.compass/`. Compass consumes one asset,
 `Compass-x86_64.AppImage`; Agents is a GTK 4/libadwaita app, for which
 FlatPark prefers a tarball on the GNOME runtime, so its entry consumes
 `Agents-x86_64.tar.xz`.
 
-The entry would contain:
+The entry contains:
 
-- `flatpark.yml` (draft below).
+- `flatpark.yml`: the catalog text, the update resolver and the permission policy.
 - `org.tunaos.Agents.yml`: `runtime: org.gnome.Platform`, `runtime-version:
   "51"`, `sdk: org.gnome.Sdk`, `command: agents`, the `finish-args` of
   `packaging/flatpak/org.tunaos.Agents.yml` plus
@@ -93,51 +94,13 @@ command on the host as the user: Agents is effectively unsandboxed, and this
 is deliberate. Sign-in has to land where `omp` in a terminal finds it, and omp
 updates itself faster than a Flatpak could follow
 (`packaging/flatpak/README.md`). FlatPark rejects the permission by default and
-asks development tools not to build host bridges, so the entry must declare it
+asks development tools not to build host bridges, so the entry declares it
 under `policy.dangerous_permissions` and `packaging` (`kind: host-command`), as
-Compass does, and the reviewers may ask about it.
+Compass does.
 
-### Draft `flatpark.yml`
+### After a release
 
-Kept here as a draft only; nothing is submitted to FlatPark without the
-owner's approval.
-
-```yaml
-id: org.tunaos.Agents
-name: Agents
-summary: Sign in to model providers and choose your default coding agent
-website: https://github.com/tuna-os/agents
-source_url: https://github.com/tuna-os/agents
-build:
-  manifest: org.tunaos.Agents.yml
-  branch: stable
-  mode: extra-data
-catalog:
-  category: Development
-  upstream_approved: true
-  tags:
-    - AI
-    - Coding Agent
-    - GNOME
-update:
-  command: ./resolve-update.sh
-# The update sweep fetches this file from source_url's default branch and opens
-# an issue when its finish-args or modules differ.
-upstream:
-  manifest: packaging/flatpak/org.tunaos.Agents.yml
-policy:
-  proprietary: false
-  dangerous_permissions:
-    # crates/agents-host
-    - permission: --talk-name=org.freedesktop.Flatpak
-      reason: >-
-        Agents runs the host's omp through flatpak-spawn --host for provider
-        sign-in, models and chat, so credentials land where omp in a terminal
-        finds them. It also probes the host PATH for command-line agents, runs
-        flatpak list and gsettings, and opens a terminal for omp login. The
-        permission would let it run any command on the host.
-packaging:
-  - kind: host-command
-    detail:
-      en: "omp, the agents you start and the terminal for sign-in run on the host through flatpak-spawn, outside the sandbox."
-```
+FlatPark's resolver finds the new release and updates the URL, checksum and
+size. Its copies of the metainfo and desktop file change only by a pull request
+to flatpark/flatpark, which needs the owner's approval. The screenshots in this
+repository's metainfo reach FlatPark the same way.

@@ -2,6 +2,8 @@
 
 TunaOS's AI assistant (`org.tunaos.Agents`), a GTK 4 and libadwaita app.
 
+![A chat with the agent](docs/screenshots/chat.png)
+
 It does three things:
 
 - **Chat**: talk to your agent in a native window. Replies stream with Markdown, tool calls show collapsed with their status, Escape stops a reply, the model is picked from the header, and saved chats are listed in the sidebar to resume. The chat is Oh My Pi (`omp --mode rpc`) on the host, which asks before any tool writes or runs something; each question is a dialog, and closing it is a no ([ADR 1](docs/adr/0001-host-omp.md)). `agents --prompt "<text>"` opens a new chat with the prompt ready to send, in the running window if there is one; `--new-window` opens another.
