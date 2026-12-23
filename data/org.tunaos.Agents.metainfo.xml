@@ -57,6 +57,7 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.1.1" date="2026-12-23"/>
     <release version="0.1.0" date="2026-12-15">
       <description>
         <p>First release: chat, provider sign-in and the default agent.</p>

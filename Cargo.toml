@@ -4,7 +4,7 @@ members = ["crates/*"]
 default-members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 # The minimum we support. The Flatpak builds with the GNOME 51 SDK's
 # org.freedesktop.Sdk.Extension.rust-stable//26.08, which is newer.
