@@ -13,6 +13,9 @@
 //! - `!stderr text`, `!sleep ms`, `!exit code`.
 //! - Blank lines and lines starting with `#` are skipped.
 //!
+//! `FAKE_OMP_LOG` names a file that gets each line read (`>> `) and each
+//! `extension_ui_request` written (`<< `).
+//!
 //! A mismatch is written to stderr and ends the process with code 99.
 
 use std::collections::HashMap;
@@ -24,6 +27,20 @@ use serde_json::Value;
 fn fail(message: &str) -> ExitCode {
     eprintln!("fake-omp: {message}");
     ExitCode::from(99)
+}
+
+fn log(line: &str) {
+    use std::io::Write as _;
+    let Some(path) = std::env::var_os("FAKE_OMP_LOG") else {
+        return;
+    };
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(file, "{line}");
+    }
 }
 
 fn main() -> ExitCode {
@@ -54,6 +71,9 @@ fn main() -> ExitCode {
             {
                 frame["id"] = Value::String(id.clone());
             }
+            if frame["type"] == "extension_ui_request" {
+                log(&format!("<< {frame}"));
+            }
             if writeln!(stdout, "{frame}")
                 .and_then(|()| stdout.flush())
                 .is_err()
@@ -68,6 +88,7 @@ fn main() -> ExitCode {
             let Some(Ok(got)) = input.next() else {
                 return fail(&format!("stdin closed while expecting {expected}"));
             };
+            log(&format!(">> {got}"));
             let got: Value = match serde_json::from_str(&got) {
                 Ok(got) => got,
                 Err(err) => return fail(&format!("client wrote invalid JSON ({err}): {got}")),
