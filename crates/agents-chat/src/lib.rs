@@ -7,6 +7,7 @@
 //! (`crates/omp-rpc/tests/fixtures/chat_*.transcript`).
 
 pub mod markdown;
+pub mod model_menu;
 pub mod transcript;
 
 pub use markdown::{Block, blocks};

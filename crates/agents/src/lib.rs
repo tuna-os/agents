@@ -20,6 +20,7 @@ mod default_agent;
 mod dialogs;
 mod launch;
 mod login;
+mod model_picker;
 mod omp;
 mod render;
 mod setup;
