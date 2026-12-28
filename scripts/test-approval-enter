@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Presses Enter on a tool approval at 360 and 960 px and fails unless omp got "Deny" (#11).
+# CI: xvfb-run -a dbus-run-session scripts/test-approval-enter
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+target="${CARGO_TARGET_DIR:-$root/target}/debug"
+work="$(mktemp -d)"
+app=""
+trap '[ -z "$app" ] || kill "$app" 2>/dev/null; rm -rf "$work"' EXIT
+
+mkdir -p "$work/schemas" "$work/home"
+cp "$root/data/org.tunaos.Agents.gschema.xml" "$work/schemas/"
+glib-compile-schemas "$work/schemas"
+
+run_at() {
+    local width="$1" log="$work/omp-$1.log"
+    : >"$log"
+    export GDK_BACKEND=x11 GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$work/schemas" \
+        HOME="$work/home" XDG_CONFIG_HOME="$work/home/.config" XDG_DATA_HOME="$work/home/.local/share" \
+        AGENTS_OMP="$target/fake-omp" FAKE_OMP_LOG="$log" \
+        FAKE_OMP_TRANSCRIPT="$root/crates/omp-rpc/tests/fixtures/demo_chat.transcript"
+    "$target/agents" --new-window --prompt "Clean up the build folder, then summarise README.md." \
+        >"$work/app-$width.log" 2>&1 &
+    app=$!
+
+    local window=""
+    for _ in $(seq 100); do
+        window="$(xdotool search --onlyvisible --name '^Agents$' 2>/dev/null | head -n1 || true)"
+        [ -n "$window" ] && break
+        sleep 0.2
+    done
+    [ -n "$window" ] || { echo "no Agents window at $width px"; cat "$work/app-$width.log"; exit 1; }
+    xdotool windowsize "$window" "$width" 700
+
+    # --prompt only fills the composer; Enter there sends it.
+    for _ in $(seq 100); do grep -q 'get_available_models' "$log" && break; sleep 0.2; done
+    xdotool windowfocus "$window" || true
+    sleep 1
+    xdotool key --window "$window" Return
+    for _ in $(seq 150); do grep -q '^<< .*extension_ui_request' "$log" && break; sleep 0.2; done
+    grep -q '^<< .*extension_ui_request' "$log" || { echo "no approval asked at $width px"; cat "$log" "$work/app-$width.log"; exit 1; }
+    sleep 1
+    xdotool key --window "$window" Return
+    for _ in $(seq 50); do grep -q 'extension_ui_response' "$log" && break; sleep 0.2; done
+    if ! grep -q '^>> .*"type":"extension_ui_response".*"value":"Deny"' "$log"; then
+        echo "Enter did not answer Deny at $width px:"; cat "$log"; exit 1
+    fi
+    echo "ok: Enter answered Deny at $width px"
+    kill "$app" 2>/dev/null || true
+    wait "$app" 2>/dev/null || true
+    app=""
+}
+
+for width in 360 960; do run_at "$width"; done

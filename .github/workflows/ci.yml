@@ -35,7 +35,7 @@ jobs:
       - name: Install GTK 4 and libadwaita headers
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q libgtk-4-dev libadwaita-1-dev desktop-file-utils appstream
+          sudo apt-get install -y -q libgtk-4-dev libadwaita-1-dev desktop-file-utils appstream xvfb xdotool dbus-x11
 
       # rust-toolchain.toml pins the channel and components.
       - name: Show toolchain
@@ -55,6 +55,11 @@ jobs:
 
       - name: Test
         run: cargo test --workspace --locked
+
+      - name: Approval defaults to Deny
+        run: |
+          cargo build --locked -p agents -p omp-rpc --bins
+          xvfb-run -a dbus-run-session scripts/test-approval-enter
 
       - name: Docs
         env:
