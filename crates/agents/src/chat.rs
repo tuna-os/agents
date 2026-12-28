@@ -18,6 +18,7 @@ use gtk::{gio, glib};
 use omp_rpc::{AgentEvent, Client, Error, Event, Model, SessionInfo, sessions};
 
 use crate::dialogs::Dialogs;
+use crate::model_picker::ModelPicker;
 use crate::{omp, render};
 
 /// How many saved sessions the sidebar lists.
@@ -42,6 +43,7 @@ struct Inner {
     stop: gtk::Button,
     model_button: gtk::MenuButton,
     models: RefCell<HashMap<String, Model>>,
+    picker: ModelPicker,
     content: adw::NavigationPage,
     split: adw::NavigationSplitView,
     session_list: gtk::ListBox,
@@ -77,6 +79,8 @@ impl Chat {
     /// content and starts omp.
     pub fn new(window: &adw::ApplicationWindow, menu: &gio::MenuModel) -> Self {
         let parts = crate::chat_view::build(menu);
+        let picker = ModelPicker::new();
+        parts.model_button.set_popover(Some(picker.popover()));
         let this = Self {
             inner: Rc::new(Inner {
                 window: window.downgrade(),
@@ -94,6 +98,7 @@ impl Chat {
                 stop: parts.stop,
                 model_button: parts.model_button,
                 models: RefCell::default(),
+                picker,
                 content: parts.content,
                 split: parts.split,
                 session_list: parts.session_list,
@@ -340,47 +345,34 @@ impl Chat {
             }
             Err(err) => tracing::warn!(%err, "get_state"),
         }
+        let names: HashMap<String, String> = client
+            .login_providers()
+            .await
+            .map(|list| list.into_iter().map(|p| (p.id, p.name)).collect())
+            .unwrap_or_default();
         match client.available_models().await {
-            Ok(models) => self.set_models(models),
+            Ok(models) => self.set_models(models, &names),
             Err(err) => {
                 tracing::warn!(%err, "get_available_models");
-                self.set_models(Vec::new());
+                self.set_models(Vec::new(), &HashMap::new());
             }
         }
     }
 
     fn set_model_label(&self, label: &str, id: &str) {
         self.inner.model_button.set_label(label);
+        self.inner.picker.set_current(id);
         if let Some(action) = self.action("model") {
             action.set_state(&id.to_variant());
         }
     }
 
-    fn set_models(&self, models: Vec<Model>) {
-        let menu = gio::Menu::new();
-        let mut section: Option<(String, gio::Menu)> = None;
-        let mut by_id = HashMap::new();
-        for model in models {
-            if section.as_ref().is_none_or(|(p, _)| *p != model.provider) {
-                if let Some((provider, items)) = section.take() {
-                    menu.append_section(Some(&provider), &items);
-                }
-                section = Some((model.provider.clone(), gio::Menu::new()));
-            }
-            let id = model.qualified_id();
-            let item = gio::MenuItem::new(Some(model.name.as_deref().unwrap_or(&model.id)), None);
-            item.set_action_and_target_value(Some("win.model"), Some(&id.to_variant()));
-            if let Some((_, items)) = &section {
-                items.append_item(&item);
-            }
-            by_id.insert(id, model);
-        }
-        if let Some((provider, items)) = section {
-            menu.append_section(Some(&provider), &items);
-        }
+    fn set_models(&self, models: Vec<Model>, names: &HashMap<String, String>) {
+        self.inner.picker.set_models(&models, names);
+        let by_id: HashMap<String, Model> =
+            models.into_iter().map(|m| (m.qualified_id(), m)).collect();
         let none = by_id.is_empty();
         self.inner.models.replace(by_id);
-        self.inner.model_button.set_menu_model(Some(&menu));
         self.inner.model_button.set_sensitive(!none);
         self.inner.banner.set_revealed(none);
         if none {
