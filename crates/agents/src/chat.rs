@@ -345,7 +345,6 @@ impl Chat {
             }
             Err(err) => tracing::warn!(%err, "get_state"),
         }
-        // The names Accounts shows; without them the groups keep raw ids.
         let names: HashMap<String, String> = client
             .login_providers()
             .await

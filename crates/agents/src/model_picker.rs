@@ -1,6 +1,4 @@
-//! The model picker: a popover with a search field over the models, grouped
-//! under their providers' names. Choosing a row activates `win.model` with
-//! the model's `provider/id`.
+//! The model picker popover: searchable models grouped by provider name.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -11,7 +9,6 @@ use agents_chat::model_menu;
 use gtk::glib;
 use omp_rpc::Model;
 
-/// A row's facts, in the order of the list's rows.
 struct Entry {
     id: String,
     name: String,
@@ -29,7 +26,6 @@ struct Inner {
     current: RefCell<String>,
 }
 
-/// The popover of the model button.
 #[derive(Clone)]
 pub struct ModelPicker {
     inner: Rc<Inner>,
@@ -42,7 +38,6 @@ impl std::fmt::Debug for ModelPicker {
 }
 
 impl ModelPicker {
-    /// Builds an empty picker.
     pub fn new() -> Self {
         let search = gtk::SearchEntry::builder()
             .placeholder_text("Search models")
@@ -91,7 +86,6 @@ impl ModelPicker {
         this
     }
 
-    /// The popover, for `gtk::MenuButton::set_popover`.
     pub fn popover(&self) -> &gtk::Popover {
         &self.inner.popover
     }
@@ -147,7 +141,6 @@ impl ModelPicker {
             }
         });
 
-        // Enter in the search field picks the first match.
         let weak = Rc::downgrade(inner);
         inner.search.connect_activate(move |_| {
             if let Some(inner) = weak.upgrade()
@@ -157,7 +150,6 @@ impl ModelPicker {
             }
         });
 
-        // Down from the search field goes to the first match.
         let keys = gtk::EventControllerKey::new();
         let weak = Rc::downgrade(inner);
         keys.connect_key_pressed(move |_, key, _, _| {
@@ -180,12 +172,10 @@ impl ModelPicker {
                 .and_then(|i| inner.entries.borrow().get(i).map(|e| e.id.clone()));
             if let Some(id) = id {
                 inner.popover.popdown();
-                // Through the window's action, as a menu item would.
                 let _ = list.activate_action("win.model", Some(&id.to_variant()));
             }
         });
 
-        // A fresh search each time it opens, with the typing in the field.
         let weak = Rc::downgrade(inner);
         inner.popover.connect_show(move |_| {
             if let Some(inner) = weak.upgrade() {
@@ -204,8 +194,7 @@ impl ModelPicker {
             .set_visible_child_name(if any { "list" } else { "empty" });
     }
 
-    /// Replaces the models. `names` maps provider ids to the names Accounts
-    /// shows; `models` arrive grouped by provider, as omp lists them.
+    /// `models` must arrive grouped by provider, as omp lists them.
     pub fn set_models(&self, models: &[Model], names: &HashMap<String, String>) {
         let inner = &self.inner;
         while let Some(row) = inner.list.row_at_index(0) {
@@ -241,7 +230,6 @@ impl ModelPicker {
         self.refilter();
     }
 
-    /// Marks the model in use, by its `provider/id`.
     pub fn set_current(&self, id: &str) {
         self.inner.current.replace(id.to_owned());
         self.mark_current();
@@ -255,7 +243,6 @@ impl ModelPicker {
     }
 }
 
-/// The first row the filter lets through.
 fn first_visible(list: &gtk::ListBox) -> Option<gtk::ListBoxRow> {
     let mut i = 0;
     while let Some(row) = list.row_at_index(i) {
