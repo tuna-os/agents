@@ -37,8 +37,9 @@ jobs:
       contents: write  # push the bump commit and the tag to main
       actions: write   # dispatch release.yml on the tag
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           ref: main
           fetch-depth: 0
           fetch-tags: true
@@ -89,6 +90,7 @@ jobs:
           git tag -a "$tag" -m "Agents ${tag}"
           # Atomic and fast-forward only: if main moved since checkout, nothing
           # is pushed and tomorrow's run releases the newer commit instead.
+          gh auth setup-git
           git push --atomic origin HEAD:main "refs/tags/${tag}"
           {
             echo "### Releasing ${tag} (${BUMP})"
